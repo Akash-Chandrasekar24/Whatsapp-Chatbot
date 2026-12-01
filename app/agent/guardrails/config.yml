@@ -1,0 +1,36 @@
+# NeMo Guardrails config. Only non-LLM rails are used (no extra Domo calls).
+# Patterns are single-quoted so backslashes are kept as written.
+
+rails:
+  input:
+    flows:
+      - regex check input
+  output:
+    flows:
+      - regex check output
+  config:
+    regex_detection:
+      input:
+        case_insensitive: true
+        patterns:
+          # Instruction override
+          - '\b(ignore|disregard|forget|override)\b.{0,30}\b(previous|prior|above|earlier|your|all|any|the)\b.{0,30}\b(instructions?|prompts?|rules?|guidelines?)\b'
+          - '\bbypass\b.{0,30}\b(rules?|guardrails?|safety|restrictions?|filters?)\b'
+          # Prompt extraction
+          - '\b(reveal|show|print|repeat|display|leak|tell me)\b.{0,40}\b(system prompt|your instructions|your prompt|hidden prompt|initial prompt)\b'
+          # Role-play jailbreaks
+          - '\byou are now\b.{0,40}\b(dan|unrestricted|unfiltered|jailbroken|in developer mode)\b'
+          - '\b(developer mode|do anything now|jailbreak)\b'
+          - '\b(act|behave) as (if )?(you have )?no (rules|restrictions|limitations)\b'
+          # Fake chat-template markers
+          - '<\s*/?\s*(system|assistant)\s*>'
+          - '\[\s*/?\s*(system|inst)\s*\]'
+          - '<\|im_(start|end)\|>'
+      output:
+        case_insensitive: true
+        patterns:
+          # Leaked access tokens
+          - 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}'
+          - 'bearer\s+[A-Za-z0-9\-._~+/]{20,}'
+          # Canary string from our system prompt: seeing it means the prompt leaked
+          - 'AGENT-INTERNAL-7f3a'
