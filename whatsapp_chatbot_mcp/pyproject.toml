@@ -1,0 +1,14 @@
+[project]
+name = "whatsapp-chatbot-mcp"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Chandru", email = "pugalendhi.chandru@gwcdata.ai" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastmcp>=4.2.6",
+    "httpx>=0.29.0",
+    "tzdata>=2026.6",
+]

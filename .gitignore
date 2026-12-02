@@ -1,27 +1,23 @@
-# Python-generated files
-__pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
-
-# Virtual environments
-.venv/
-
-# Secrets (never commit). .env.example is safe: keys only, no values.
+# Secrets: never commit. Each project's .env.example (keys only, no values) is safe.
 .env
 .env.*
 !.env.example
 
-# Test and tool caches
+# Python
+__pycache__/
+*.py[oc]
+.venv/
+build/
+dist/
+wheels/
+*.egg-info
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 .coverage
 htmlcov/
 
-# Logs
+# Logs and local test output
 *.log
 logs/
 
@@ -31,5 +27,5 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Claude Code local settings
-.claude/settings.local.json
+# Claude Code local files
+.claude/

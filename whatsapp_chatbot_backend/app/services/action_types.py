@@ -1,0 +1,144 @@
+import json
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel
+
+from app.core.config import settings
+from app.core.exceptions import McpError
+from app.integrations import mcp_client
+from app.schemas.actions import CalendarEventDraft, EmailDraft, TeamsMessageDraft
+from app.schemas.agent import ToolSpec
+
+Preview = Callable[[Any, dict[str, Any]], str]  # (draft, extra details we looked up) -> text for the employee
+Enrich = Callable[[Any, str], Awaitable[dict[str, Any]]]  # (draft, access token) -> extra details
+
+
+@dataclass(frozen=True)
+class ActionType:
+    """A change the employee must confirm. To add one: a draft model, a preview, a done-message, and one entry below."""
+
+    key: str  # saved in pending_actions.action_type
+    propose_tool: str  # the local tool the model calls: it only saves a draft
+    mcp_tool: str  # the MCP tool OUR code runs after CONFIRM (never offered to the model)
+    draft: type[BaseModel]
+    description: str
+    preview: Preview
+    done: Callable[[dict[str, Any]], str]  # saved payload -> success message
+    failed: str  # "create the event", used in "Sorry, I couldn't create the event"
+    enrich: Enrich | None = None  # look up something the employee must see before confirming
+
+    @property
+    def tool(self) -> ToolSpec:
+        return ToolSpec(name=self.propose_tool, description=self.description, source="local")
+
+    def mcp_arguments(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Only the draft's own fields go to the MCP tool (not the extra details used for the preview)."""
+        return {name: payload[name] for name in self.draft.model_fields if name in payload}
+
+
+def _footer(verb: str) -> str:
+    return f"Reply CONFIRM to {verb}, or CANCEL. (Valid for {settings.action_confirmation_minutes} minutes.)"
+
+
+# ---------- Calendar event ----------
+def _event_preview(draft: CalendarEventDraft, extra: dict[str, Any]) -> str:
+    lines = [
+        "Please review this event:",
+        f"Title: {draft.subject}",
+        f"When: {draft.start.strftime('%a %d %b %Y')}, {draft.start.strftime('%H:%M')} - "
+        f"{draft.end.strftime('%H:%M')} ({settings.timezone})",
+    ]
+    if draft.location:
+        lines.append(f"Location: {draft.location}")
+    if draft.attendees:
+        lines.append(f"Invitations will be sent to: {', '.join(draft.attendees)}")
+    else:
+        lines.append("Attendees: none (only on your calendar)")
+    lines.append(_footer("create it"))
+    return "\n".join(lines)
+
+
+def _event_done(payload: dict[str, Any]) -> str:
+    when = datetime.fromisoformat(payload["start"]).strftime("%a %d %b %Y, %H:%M")
+    message = f'Done. "{payload["subject"]}" is on your calendar for {when} ({settings.timezone}).'
+    attendees = payload.get("attendees") or []
+    if attendees:
+        message += f" Invitations were sent to {len(attendees)} attendee(s)."
+    return message
+
+
+# ---------- Email ----------
+def _email_preview(draft: EmailDraft, extra: dict[str, Any]) -> str:
+    lines = ["Please review this email:", f"To: {', '.join(draft.to)}"]
+    if draft.cc:
+        lines.append(f"Cc: {', '.join(draft.cc)}")
+    lines += [f"Subject: {draft.subject}", "-----", draft.body, "-----", _footer("send it")]
+    return "\n".join(lines)
+
+
+def _email_done(payload: dict[str, Any]) -> str:
+    count = len(payload["to"]) + len(payload.get("cc") or [])
+    return f'Done. Your email "{payload["subject"]}" was sent to {count} recipient(s).'
+
+
+# ---------- Teams message ----------
+async def _teams_enrich(draft: TeamsMessageDraft, token: str) -> dict[str, Any]:
+    """Ask Teams who is in the chat, so the preview shows the real recipient (not what the model claims)."""
+    text = await mcp_client.call_tool(settings.microsoft_mcp_url, token, "get_chat", {"chat_id": draft.chat_id})
+    try:
+        chat = json.loads(text)
+    except ValueError as exc:
+        raise McpError("The chat lookup returned an unreadable answer.") from exc
+    return {"chat_name": chat.get("name") or "(chat)", "chat_members": chat.get("members") or []}
+
+
+def _teams_preview(draft: TeamsMessageDraft, extra: dict[str, Any]) -> str:
+    people = ", ".join(extra.get("chat_members") or [])
+    to = extra.get("chat_name", "(chat)") + (f" ({people})" if people and people != extra.get("chat_name") else "")
+    return "\n".join(["Please review this Teams message:", f"To: {to}", "-----", draft.message, "-----", _footer("send it")])
+
+
+def _teams_done(payload: dict[str, Any]) -> str:
+    return f"Done. Your message was sent to {payload.get('chat_name', 'the chat')}."
+
+
+ACTIONS: dict[str, ActionType] = {
+    spec.propose_tool: spec
+    for spec in (
+        ActionType(
+            key="calendar_event",
+            propose_tool="propose_calendar_event",
+            mcp_tool="create_event",
+            draft=CalendarEventDraft,
+            description="Saves a calendar event draft for the employee to confirm. Creates nothing.",
+            preview=_event_preview,
+            done=_event_done,
+            failed="create the event",
+        ),
+        ActionType(
+            key="email",
+            propose_tool="propose_email",
+            mcp_tool="send_email",
+            draft=EmailDraft,
+            description="Saves an email draft for the employee to confirm. Sends nothing.",
+            preview=_email_preview,
+            done=_email_done,
+            failed="send the email",
+        ),
+        ActionType(
+            key="teams_message",
+            propose_tool="propose_teams_message",
+            mcp_tool="send_chat_message",
+            draft=TeamsMessageDraft,
+            description="Saves a Teams message draft for the employee to confirm. Sends nothing.",
+            preview=_teams_preview,
+            done=_teams_done,
+            failed="send the message",
+            enrich=_teams_enrich,
+        ),
+    )
+}
+BY_KEY: dict[str, ActionType] = {spec.key: spec for spec in ACTIONS.values()}
