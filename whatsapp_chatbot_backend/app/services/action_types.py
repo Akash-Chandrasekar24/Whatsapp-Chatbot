@@ -39,6 +39,19 @@ class ActionType:
         return {name: payload[name] for name in self.draft.model_fields if name in payload}
 
 
+def _who(addresses: list[str], extra: dict[str, Any]) -> str:
+    """'Chandru Pugalendhi <chandrup0718@outlook.com>' for people in the directory, the plain address otherwise."""
+    names = extra.get("names") or {}
+    return ", ".join(f"{names[a]} <{a}>" if a in names else a for a in addresses)
+
+
+def _names_only(payload: dict[str, Any], keys: tuple[str, ...]) -> str:
+    """Short list of the people in a saved draft, for the 'Done' message."""
+    names = payload.get("names") or {}
+    people = [names.get(a, a) for key in keys for a in payload.get(key) or []]
+    return ", ".join(people[:3]) + (f" and {len(people) - 3} more" if len(people) > 3 else "")
+
+
 def _valid_for() -> str:
     return f"(Valid for {settings.action_confirmation_minutes} minutes.)"
 
@@ -54,7 +67,7 @@ def _event_preview(draft: CalendarEventDraft, extra: dict[str, Any]) -> str:
     if draft.location:
         lines.append(f"Location: {draft.location}")
     if draft.attendees:
-        lines.append(f"Invitations will be sent to: {', '.join(draft.attendees)}")
+        lines.append(f"Invitations will be sent to: {_who(draft.attendees, extra)}")
     else:
         lines.append("Attendees: none (only on your calendar)")
     lines.append(_valid_for())
@@ -64,24 +77,22 @@ def _event_preview(draft: CalendarEventDraft, extra: dict[str, Any]) -> str:
 def _event_done(payload: dict[str, Any]) -> str:
     when = datetime.fromisoformat(payload["start"]).strftime("%a %d %b %Y, %H:%M")
     message = f'Done. "{payload["subject"]}" is on your calendar for {when} ({settings.timezone}).'
-    attendees = payload.get("attendees") or []
-    if attendees:
-        message += f" Invitations were sent to {len(attendees)} attendee(s)."
+    if payload.get("attendees"):
+        message += f" Invitations were sent to {_names_only(payload, ('attendees',))}."
     return message
 
 
 # ---------- Email ----------
 def _email_preview(draft: EmailDraft, extra: dict[str, Any]) -> str:
-    lines = ["Please review this email:", f"To: {', '.join(draft.to)}"]
+    lines = ["Please review this email:", f"To: {_who(draft.to, extra)}"]
     if draft.cc:
-        lines.append(f"Cc: {', '.join(draft.cc)}")
+        lines.append(f"Cc: {_who(draft.cc, extra)}")
     lines += [f"Subject: {draft.subject}", "-----", draft.body, "-----", _valid_for()]
     return "\n".join(lines)
 
 
 def _email_done(payload: dict[str, Any]) -> str:
-    count = len(payload["to"]) + len(payload.get("cc") or [])
-    return f'Done. Your email "{payload["subject"]}" was sent to {count} recipient(s).'
+    return f'Done. Your email "{payload["subject"]}" was sent to {_names_only(payload, ("to", "cc"))}.'
 
 
 # ---------- Teams message ----------

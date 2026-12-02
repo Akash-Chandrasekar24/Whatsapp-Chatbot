@@ -13,6 +13,7 @@ from app.agent.prompts import (
     BLOCKED_OUTPUT_REPLY,
     CONNECT_TOOL,
     FALLBACK_REPLY,
+    FIND_EMPLOYEE_TOOL,
     RETRY_NOTICE,
     TOOL_LIMIT_REPLY,
     TOOL_RESULT_REMOVED,
@@ -27,7 +28,7 @@ from app.core.pii import PiiVault
 from app.core.tokens import estimate_tokens, truncate_to_tokens
 from app.integrations import mcp_client
 from app.schemas.agent import ModelDecision
-from app.services import action_service, event_service, message_service, oauth_service
+from app.services import action_service, employee_service, event_service, message_service, oauth_service
 from app.services.action_types import ACTIONS, ActionType
 
 if TYPE_CHECKING:
@@ -82,6 +83,7 @@ async def load_context(state: AgentState, config: RunnableConfig) -> dict[str, A
     except MicrosoftAuthError:
         logger.warning("Could not refresh Microsoft token for employee %s", employee_id)
     if token:
+        tools.append(FIND_EMPLOYEE_TOOL)
         try:
             allowed, writable = await get_mcp_tools(employee_id, token)
             tools += allowed
@@ -116,7 +118,8 @@ def _microsoft_state(connected: bool, tools: list) -> str:
     """Connected with no Microsoft tools (server rejected us, or none allowed) must not trigger a new sign-in."""
     if not connected:
         return "not_connected"
-    return "connected" if any(t.name != CONNECT_TOOL.name for t in tools) else "connected_no_tools"
+    has_microsoft_tools = any(t.source == "mcp" or t.name in ACTIONS for t in tools)
+    return "connected" if has_microsoft_tools else "connected_no_tools"
 
 
 # ---------- Node 4: call the model ----------
@@ -193,6 +196,8 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
             observation, drafted = await _propose(db, employee_id, ACTIONS[name], arguments)
             if drafted:  # (preview text, id of the saved draft)
                 confirmation_text, confirmation_action_id = drafted
+        elif name == FIND_EMPLOYEE_TOOL.name:
+            observation = await _find_employee(db, state, arguments)
         elif tool.source == "local":
             connect_url = await oauth_service.create_connect_url(db, employee_id, state["employee_email"])
             observation = (
@@ -216,6 +221,22 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         "seen_ids": seen_ids,
         "decision": None,
     }
+
+
+async def _find_employee(db: AsyncSession, state: AgentState, arguments: dict[str, Any]) -> str:
+    """Look a colleague up in the employees table by name. The employee never has to type an email address."""
+    name = arguments.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return "Invalid arguments: name must be the colleague's name."
+    name = name.strip()[:100]
+    if name.lower() in {"me", "myself", "my", "i", "self"}:  # the employee themself
+        return json.dumps([{"name": "you", "email": state["employee_email"]}])
+    matches = await employee_service.find_colleagues(db, name)
+    if not matches:
+        return f"No colleague named '{name}' was found in the company directory. Ask the employee for the full name."
+    if len(matches) > employee_service.MAX_MATCHES:
+        return f"More than {employee_service.MAX_MATCHES} colleagues match '{name}'. Ask the employee for the full name."
+    return json.dumps([{"name": m.name, "email": m.email} for m in matches], ensure_ascii=False)
 
 
 ID_ARGUMENTS = ("message_id", "chat_id")

@@ -10,7 +10,7 @@ from app.core.config import settings
 from app.core.exceptions import McpError, McpToolError, MicrosoftAuthError
 from app.integrations import mcp_client
 from app.models import PendingAction
-from app.services import event_service, oauth_service
+from app.services import employee_service, event_service, oauth_service
 from app.services.action_types import BY_KEY, ActionType
 
 CONFIRM_WORDS = {"confirm", "confirmed", "yes", "y"}
@@ -48,7 +48,9 @@ async def propose(
         problem = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())[:300]
         raise ActionInvalid(f"The details are not valid ({problem}). Ask the employee to correct them.") from exc
 
-    extra = await _look_up(db, employee_id, spec, draft) if spec.enrich else {}
+    extra: dict[str, Any] = await _check_recipients(db, draft)
+    if spec.enrich:
+        extra.update(await _look_up(db, employee_id, spec, draft))
 
     await _close_pending(db, employee_id, "cancelled")
     row = PendingAction(
@@ -62,6 +64,25 @@ async def propose(
     action_id = row.id  # expire_on_commit is off, so the id is still loaded
     await event_service.log_event(db, "action_proposed", employee_id=employee_id, details={"action": spec.key})
     return spec.preview(draft, extra), action_id
+
+
+async def _check_recipients(db: AsyncSession, draft: Any) -> dict[str, Any]:
+    """Match the draft's email addresses to the company directory.
+
+    Returns {"names": {email: "First Last"}} for the preview. Unless ALLOW_EXTERNAL_RECIPIENTS is on, an address
+    that is not an active employee is refused: messages and invitations can only go to colleagues.
+    """
+    addresses = [a for field in ("to", "cc", "attendees") for a in getattr(draft, field, None) or []]
+    if not addresses:
+        return {}
+    names = await employee_service.names_by_email(db, addresses)
+    outside = [a for a in addresses if a not in names]
+    if outside and not settings.allow_external_recipients:
+        raise ActionInvalid(
+            f"{', '.join(outside)} is not in the company directory, and messages can only go to colleagues. "
+            "Tell the employee, and ask for the colleague's name instead of an email address."
+        )
+    return {"names": names}
 
 
 async def _look_up(db: AsyncSession, employee_id: int, spec: ActionType, draft: Any) -> dict[str, Any]:

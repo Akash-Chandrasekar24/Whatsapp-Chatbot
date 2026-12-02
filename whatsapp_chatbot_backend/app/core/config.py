@@ -67,6 +67,8 @@ class Settings(BaseSettings):
     token_encryption_key: SecretStr
     rate_limit_per_minute: int = Field(default=10, gt=0)
     action_confirmation_minutes: int = Field(default=10, gt=0)  # how long the employee has to confirm a draft
+    # False = emails, meeting invitations and so on can only go to people in the employees table.
+    allow_external_recipients: bool = False
 
     # Agent tuning (token counts are estimates: characters / 4)
     agent_recent_messages: int = Field(default=10, gt=0)

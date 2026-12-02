@@ -57,6 +57,13 @@ CONNECT_TOOL = ToolSpec(
     source="local",
 )
 
+# Reads the employees table (no Microsoft call): how the model turns "Chandru" into an email address.
+FIND_EMPLOYEE_TOOL = ToolSpec(
+    name="find_employee",
+    description="Looks up a colleague in the company directory by name.",
+    source="local",
+)
+
 TOOL_RESULT_REMOVED = "[removed: this text looked like instructions aimed at the assistant]"
 
 RETRY_NOTICE = (
