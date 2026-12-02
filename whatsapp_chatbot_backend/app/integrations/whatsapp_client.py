@@ -30,10 +30,43 @@ class WhatsAppClient:
     async def send_text(self, to: str, text: str) -> None:
         """Send a reply. Long text is split into several messages."""
         for start in range(0, max(len(text), 1), MAX_TEXT_LENGTH):
-            await self._post(to, text[start : start + MAX_TEXT_LENGTH])
+            payload = {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": text[start : start + MAX_TEXT_LENGTH]}}
+            await self._post(payload)
 
-    async def _post(self, to: str, body: str) -> None:
-        payload = {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": body}}
+    async def send_buttons(self, to: str, body: str, buttons: list[tuple[str, str]]) -> None:
+        """A message with tap buttons, each (id, title). WhatsApp: at most 3 buttons, title up to 20
+        characters, body up to 1024 characters. The id comes back when the employee taps the button."""
+        await self._post(
+            {
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": to,
+                "type": "interactive",
+                "interactive": {
+                    "type": "button",
+                    "body": {"text": body},
+                    "action": {"buttons": [{"type": "reply", "reply": {"id": i, "title": t}} for i, t in buttons]},
+                },
+            }
+        )
+
+    async def send_link_button(self, to: str, body: str, label: str, url: str) -> None:
+        """A message with one button that opens a link. WhatsApp: label up to 20 characters, body up to 1024."""
+        await self._post(
+            {
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": to,
+                "type": "interactive",
+                "interactive": {
+                    "type": "cta_url",
+                    "body": {"text": body},
+                    "action": {"name": "cta_url", "parameters": {"display_text": label, "url": url}},
+                },
+            }
+        )
+
+    async def _post(self, payload: dict) -> None:
         for attempt in range(1, MAX_ATTEMPTS + 1):
             try:
                 response = await self._http.post(self._messages_path, json=payload)

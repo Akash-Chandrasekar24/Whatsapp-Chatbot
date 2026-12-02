@@ -39,8 +39,8 @@ class ActionType:
         return {name: payload[name] for name in self.draft.model_fields if name in payload}
 
 
-def _footer(verb: str) -> str:
-    return f"Reply CONFIRM to {verb}, or CANCEL. (Valid for {settings.action_confirmation_minutes} minutes.)"
+def _valid_for() -> str:
+    return f"(Valid for {settings.action_confirmation_minutes} minutes.)"
 
 
 # ---------- Calendar event ----------
@@ -57,7 +57,7 @@ def _event_preview(draft: CalendarEventDraft, extra: dict[str, Any]) -> str:
         lines.append(f"Invitations will be sent to: {', '.join(draft.attendees)}")
     else:
         lines.append("Attendees: none (only on your calendar)")
-    lines.append(_footer("create it"))
+    lines.append(_valid_for())
     return "\n".join(lines)
 
 
@@ -75,7 +75,7 @@ def _email_preview(draft: EmailDraft, extra: dict[str, Any]) -> str:
     lines = ["Please review this email:", f"To: {', '.join(draft.to)}"]
     if draft.cc:
         lines.append(f"Cc: {', '.join(draft.cc)}")
-    lines += [f"Subject: {draft.subject}", "-----", draft.body, "-----", _footer("send it")]
+    lines += [f"Subject: {draft.subject}", "-----", draft.body, "-----", _valid_for()]
     return "\n".join(lines)
 
 
@@ -98,7 +98,7 @@ async def _teams_enrich(draft: TeamsMessageDraft, token: str) -> dict[str, Any]:
 def _teams_preview(draft: TeamsMessageDraft, extra: dict[str, Any]) -> str:
     people = ", ".join(extra.get("chat_members") or [])
     to = extra.get("chat_name", "(chat)") + (f" ({people})" if people and people != extra.get("chat_name") else "")
-    return "\n".join(["Please review this Teams message:", f"To: {to}", "-----", draft.message, "-----", _footer("send it")])
+    return "\n".join(["Please review this Teams message:", f"To: {to}", "-----", draft.message, "-----", _valid_for()])
 
 
 def _teams_done(payload: dict[str, Any]) -> str:

@@ -60,7 +60,9 @@ async def check_pending(state: AgentState, config: RunnableConfig) -> dict[str, 
     """If the employee replies CONFIRM or CANCEL to a saved draft, handle it here, without the model."""
     db, _ = _deps(config)
     decision = action_service.classify_reply(state["user_message"])
-    message = await action_service.resolve(db, state["employee_id"], decision) if decision else None
+    message = None
+    if decision:
+        message = await action_service.resolve(db, state["employee_id"], decision, state.get("button_action_id"))
     if message is None:
         return {"pending_handled": False}
     return {"pending_handled": True, "answer": message, "history_answer": message}
@@ -176,6 +178,7 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
     name = decision.tool
     connect_url = state.get("connect_url")
     confirmation_text = state.get("confirmation_text")
+    confirmation_action_id = state.get("confirmation_action_id")
     seen_ids = list(state.get("seen_ids", []))
 
     tool = next((t for t in state["tools"] if t.name == name), None)
@@ -187,7 +190,9 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         if problem := _unknown_id(arguments, seen_ids):
             observation = problem
         elif name in ACTIONS:
-            observation, confirmation_text = await _propose(db, employee_id, ACTIONS[name], arguments, confirmation_text)
+            observation, drafted = await _propose(db, employee_id, ACTIONS[name], arguments)
+            if drafted:  # (preview text, id of the saved draft)
+                confirmation_text, confirmation_action_id = drafted
         elif tool.source == "local":
             connect_url = await oauth_service.create_connect_url(db, employee_id, state["employee_email"])
             observation = (
@@ -207,6 +212,7 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         "tool_calls": state["tool_calls"] + 1,
         "connect_url": connect_url,
         "confirmation_text": confirmation_text,
+        "confirmation_action_id": confirmation_action_id,
         "seen_ids": seen_ids,
         "decision": None,
     }
@@ -235,19 +241,22 @@ def _unknown_id(arguments: dict[str, Any], seen_ids: list[str]) -> str | None:
 
 
 async def _propose(
-    db: AsyncSession, employee_id: int, spec: ActionType, arguments: dict[str, Any], current_text: str | None
-) -> tuple[str, str | None]:
-    """Check the model's details and SAVE them as a draft. Nothing is created or sent yet."""
+    db: AsyncSession, employee_id: int, spec: ActionType, arguments: dict[str, Any]
+) -> tuple[str, tuple[str, int] | None]:
+    """Check the model's details and SAVE them as a draft. Nothing is created or sent yet.
+
+    Returns (text for the model, (preview text, draft id)). The draft is None if the details were not valid.
+    """
     try:
-        preview = await action_service.propose(db, employee_id, spec, arguments)
+        preview, action_id = await action_service.propose(db, employee_id, spec, arguments)
     except action_service.ActionInvalid as exc:
-        return str(exc), current_text
+        return str(exc), None
     observation = (
-        "The draft is saved but NOT done yet. The exact details and the CONFIRM/CANCEL instructions are "
+        "The draft is saved but NOT done yet. The exact details and the Confirm/Cancel buttons are "
         "added to your reply automatically. Answer with ONE short sentence asking the employee to review "
         "and confirm. Do NOT repeat the details and do NOT say it is done or sent."
     )
-    return observation, preview
+    return observation, (preview, action_id)
 
 
 async def _screen_observation(
@@ -342,18 +351,22 @@ async def output_guardrails(state: AgentState, config: RunnableConfig) -> dict[s
     if rail:
         logger.warning("Reply blocked by '%s' (employee %s)", rail, state["employee_id"])
         await event_service.log_event(db, "chat_blocked_output", "failure", state["employee_id"], {"rail": rail})
-        return {"answer": BLOCKED_OUTPUT_REPLY, "history_answer": BLOCKED_OUTPUT_REPLY}
+        # Nothing else is sent with a blocked reply: no link, no Confirm/Cancel buttons.
+        return {
+            "answer": BLOCKED_OUTPUT_REPLY,
+            "history_answer": BLOCKED_OUTPUT_REPLY,
+            "connect_url": None,
+            "confirmation_text": None,
+            "confirmation_action_id": None,
+        }
 
     answer, history = reply, reply
     if state.get("confirmation_text"):
         # Our text replaces the model's: the details appear once, exactly as saved in the draft.
+        # The channel adds the Confirm / Cancel buttons for this draft.
         answer = history = state["confirmation_text"]
     if state.get("connect_url"):
-        answer += (
-            f"\n\nSign in to Microsoft (this link works for {settings.oauth_state_ttl_minutes} minutes):\n"
-            f"{state['connect_url']}"
-        )
-        # The link goes to the employee but is not saved in history (it is single-use).
+        # The channel shows the link as a button. It is single-use, so history only notes that it was sent.
         history += "\n[A sign-in link was sent here; it has expired by now]"
     return {"answer": answer, "history_answer": history}
 

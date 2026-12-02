@@ -8,6 +8,7 @@ from app.agent.graph import run_agent
 from app.agent.runtime import AgentRuntime
 from app.core.config import settings
 from app.core.exceptions import DomoError
+from app.schemas.reply import AgentReply
 from app.services import employee_service, event_service
 
 logger = logging.getLogger(__name__)
@@ -32,12 +33,13 @@ class ChatError(Exception):
 
 @dataclass
 class ChatResult:
-    reply: str
+    reply: AgentReply
     employee_id: int
-    blocked: bool  # the input rail refused the message
 
 
-async def answer_message(runtime: AgentRuntime, db: AsyncSession, phone_number: str, message: str) -> ChatResult:
+async def answer_message(
+    runtime: AgentRuntime, db: AsyncSession, phone_number: str, message: str, button_action_id: int | None = None
+) -> ChatResult:
     """Checks before the agent (employee exists and is active), then runs it."""
     employee = await employee_service.get_employee_by_phone(db, phone_number)
     if employee is None:
@@ -55,7 +57,7 @@ async def answer_message(runtime: AgentRuntime, db: AsyncSession, phone_number: 
 
     try:
         async with asyncio.timeout(settings.agent_request_timeout_seconds):
-            reply, blocked = await run_agent(runtime, db, employee_id, email, message)
+            reply = await run_agent(runtime, db, employee_id, email, message, button_action_id)
     except TimeoutError:
         await _record_failure(db, employee_id, "timeout")
         raise ChatError("The request took too long. Please try again.", "timeout", employee_id)
@@ -67,7 +69,7 @@ async def answer_message(runtime: AgentRuntime, db: AsyncSession, phone_number: 
         await _record_failure(db, employee_id, "unexpected_error")
         raise ChatError("Something went wrong. Please try again.", "unexpected_error", employee_id)
 
-    return ChatResult(reply=reply, employee_id=employee_id, blocked=blocked)
+    return ChatResult(reply=reply, employee_id=employee_id)
 
 
 async def _record_failure(db: AsyncSession, employee_id: int, reason: str) -> None:

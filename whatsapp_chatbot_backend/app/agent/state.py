@@ -30,7 +30,9 @@ class AgentState(TypedDict, total=False):
     seen_ids: list[str]  # mail and chat ids returned by tools in this request: the only ids the model may use
     tool_calls: int
     connect_url: str | None  # sign-in link, added to the reply by our code (never by the model)
-    confirmation_text: str | None  # draft details + CONFIRM/CANCEL, written by our code from the saved draft
+    confirmation_text: str | None  # draft details, written by our code from the saved draft
+    confirmation_action_id: int | None  # the saved draft: the channel shows Confirm / Cancel buttons for it
+    button_action_id: int | None  # set when the employee tapped Confirm / Cancel under a specific draft
     pending_handled: bool  # True when the message was a CONFIRM/CANCEL for a saved draft
 
     # Result

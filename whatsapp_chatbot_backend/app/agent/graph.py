@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent import nodes
 from app.agent.state import AgentState
 from app.core.pii import PiiVault
+from app.schemas.reply import AgentReply
 
 if TYPE_CHECKING:
     from app.agent.runtime import AgentRuntime
@@ -54,9 +55,17 @@ def build_graph():
 
 
 async def run_agent(
-    runtime: "AgentRuntime", db: AsyncSession, employee_id: int, employee_email: str, message: str
-) -> tuple[str, bool]:
-    """Run one employee message through the graph. Returns the reply and whether the input rail blocked it."""
+    runtime: "AgentRuntime",
+    db: AsyncSession,
+    employee_id: int,
+    employee_email: str,
+    message: str,
+    button_action_id: int | None = None,
+) -> AgentReply:
+    """Run one employee message through the graph.
+
+    `button_action_id` is set when the employee tapped Confirm or Cancel under a specific saved draft.
+    """
     initial: AgentState = {
         "employee_id": employee_id,
         "employee_email": employee_email,
@@ -68,6 +77,8 @@ async def run_agent(
         "tool_calls": 0,
         "connect_url": None,
         "confirmation_text": None,
+        "confirmation_action_id": None,
+        "button_action_id": button_action_id,
         "model_calls": 0,
         "input_tokens": 0,
         "output_tokens": 0,
@@ -76,4 +87,9 @@ async def run_agent(
         initial,
         config={"configurable": {"db": db, "runtime": runtime}, "recursion_limit": RECURSION_LIMIT},
     )
-    return result["answer"], bool(result.get("blocked"))
+    return AgentReply(
+        text=result["answer"],
+        blocked=bool(result.get("blocked")),
+        link_url=result.get("connect_url"),
+        action_id=result.get("confirmation_action_id"),
+    )

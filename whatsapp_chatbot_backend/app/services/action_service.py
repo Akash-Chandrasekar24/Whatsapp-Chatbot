@@ -35,8 +35,13 @@ def classify_reply(text: str) -> str | None:
     return None
 
 
-async def propose(db: AsyncSession, employee_id: int, spec: ActionType, arguments: dict[str, Any]) -> str:
-    """Check the model's details, save them as a draft (replacing an earlier unconfirmed one), return the preview."""
+async def propose(
+    db: AsyncSession, employee_id: int, spec: ActionType, arguments: dict[str, Any]
+) -> tuple[str, int]:
+    """Check the model's details and save them as a draft (replacing an earlier unconfirmed one).
+
+    Returns the preview text and the draft's id (the Confirm / Cancel buttons carry that id).
+    """
     try:
         draft = spec.draft.model_validate(arguments)
     except ValidationError as exc:
@@ -46,17 +51,17 @@ async def propose(db: AsyncSession, employee_id: int, spec: ActionType, argument
     extra = await _look_up(db, employee_id, spec, draft) if spec.enrich else {}
 
     await _close_pending(db, employee_id, "cancelled")
-    db.add(
-        PendingAction(
-            employee_id=employee_id,
-            action_type=spec.key,
-            payload={**draft.model_dump(mode="json"), **extra},
-            expires_at=datetime.now(UTC) + timedelta(minutes=settings.action_confirmation_minutes),
-        )
+    row = PendingAction(
+        employee_id=employee_id,
+        action_type=spec.key,
+        payload={**draft.model_dump(mode="json"), **extra},
+        expires_at=datetime.now(UTC) + timedelta(minutes=settings.action_confirmation_minutes),
     )
+    db.add(row)
     await db.commit()
+    action_id = row.id  # expire_on_commit is off, so the id is still loaded
     await event_service.log_event(db, "action_proposed", employee_id=employee_id, details={"action": spec.key})
-    return spec.preview(draft, extra)
+    return spec.preview(draft, extra), action_id
 
 
 async def _look_up(db: AsyncSession, employee_id: int, spec: ActionType, draft: Any) -> dict[str, Any]:
@@ -72,16 +77,28 @@ async def _look_up(db: AsyncSession, employee_id: int, spec: ActionType, draft: 
         raise ActionInvalid(f"Could not check the details with Microsoft ({exc}). The item may not exist.") from exc
 
 
-async def resolve(db: AsyncSession, employee_id: int, decision: str) -> str | None:
-    """Apply 'confirm' or 'cancel' to this employee's waiting draft. None if there is no draft."""
-    row = await db.scalar(
-        select(PendingAction)
-        .where(PendingAction.employee_id == employee_id, PendingAction.status == "pending")
-        .order_by(PendingAction.id.desc())
-        .limit(1)
-    )
-    if row is None:
-        return None
+async def resolve(db: AsyncSession, employee_id: int, decision: str, action_id: int | None = None) -> str | None:
+    """Apply 'confirm' or 'cancel' to a waiting draft of this employee.
+
+    A typed reply (no action_id) applies to the newest waiting draft; None if there is none, and the message
+    goes to the agent as usual. A button tap carries the draft's id and always gets an answer: an old
+    button can never act on a different, newer draft.
+    """
+    if action_id is not None:
+        row = await db.scalar(
+            select(PendingAction).where(PendingAction.id == action_id, PendingAction.employee_id == employee_id)
+        )
+        if row is None or row.status != "pending":
+            return EXPIRED_MESSAGE if row is not None and row.status == "expired" else ALREADY_HANDLED_MESSAGE
+    else:
+        row = await db.scalar(
+            select(PendingAction)
+            .where(PendingAction.employee_id == employee_id, PendingAction.status == "pending")
+            .order_by(PendingAction.id.desc())
+            .limit(1)
+        )
+        if row is None:
+            return None
     action_id, action_type, payload, expires_at = row.id, row.action_type, row.payload, row.expires_at  # plain values
 
     if expires_at <= datetime.now(UTC):

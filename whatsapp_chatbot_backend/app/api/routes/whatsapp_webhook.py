@@ -76,8 +76,18 @@ async def receive_webhook(
             logger.info("Duplicate WhatsApp message ignored")
             continue
         text = message.get("text", {}).get("body") if kind == "text" else None
-        background_tasks.add_task(handle_incoming, runtime, sender, message_id, text if isinstance(text, str) else None)
+        button_id = _button_id(message) if kind == "interactive" else None
+        background_tasks.add_task(
+            handle_incoming, runtime, sender, message_id, text if isinstance(text, str) else None, button_id
+        )
     return {"status": "ok"}
+
+
+def _button_id(message: dict[str, Any]) -> str | None:
+    """The id of the button the employee tapped (we set it when we sent the buttons)."""
+    reply = (message.get("interactive") or {}).get("button_reply") or {}
+    button_id = reply.get("id")
+    return button_id if isinstance(button_id, str) else None
 
 
 async def _read_body(request: Request) -> bytes:
