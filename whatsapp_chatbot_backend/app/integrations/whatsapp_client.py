@@ -66,8 +66,29 @@ class WhatsAppClient:
             }
         )
 
-    async def _post(self, payload: dict) -> None:
-        for attempt in range(1, MAX_ATTEMPTS + 1):
+    async def mark_read_typing(self, message_id: str) -> None:
+        """Blue ticks on the employee's message plus the "typing…" indicator (WhatsApp clears it after ~25 s
+        or when we send a message). Cosmetic, so one attempt only."""
+        await self._post(
+            {"messaging_product": "whatsapp", "status": "read", "message_id": message_id, "typing_indicator": {"type": "text"}},
+            attempts=1,
+        )
+
+    async def react(self, to: str, message_id: str, emoji: str) -> None:
+        """Put an emoji reaction on the employee's message (a new one replaces the old). One attempt only."""
+        await self._post(
+            {
+                "messaging_product": "whatsapp",
+                "recipient_type": "individual",
+                "to": to,
+                "type": "reaction",
+                "reaction": {"message_id": message_id, "emoji": emoji},
+            },
+            attempts=1,
+        )
+
+    async def _post(self, payload: dict, attempts: int = MAX_ATTEMPTS) -> None:
+        for attempt in range(1, attempts + 1):
             try:
                 response = await self._http.post(self._messages_path, json=payload)
             except httpx.TransportError as exc:
@@ -79,10 +100,10 @@ class WhatsAppClient:
                 if response.status_code != 429 and response.status_code < 500:
                     raise WhatsAppError(f"WhatsApp rejected the message: {error}")
 
-            logger.warning("WhatsApp send failed (attempt %d/%d): %s", attempt, MAX_ATTEMPTS, error)
-            if attempt < MAX_ATTEMPTS:
+            logger.warning("WhatsApp send failed (attempt %d/%d): %s", attempt, attempts, error)
+            if attempt < attempts:
                 await asyncio.sleep(RETRY_DELAYS_SECONDS[attempt - 1])
-        raise WhatsAppError(f"WhatsApp send failed after {MAX_ATTEMPTS} attempts: {error}")
+        raise WhatsAppError(f"WhatsApp send failed after {attempts} attempts: {error}")
 
     @staticmethod
     def _error_message(response: httpx.Response) -> str:

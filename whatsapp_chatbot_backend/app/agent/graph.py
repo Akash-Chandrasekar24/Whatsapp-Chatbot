@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent import nodes
 from app.agent.state import AgentState
+from app.core.audit_context import AuditScope, audit_scope
 from app.core.pii import PiiVault
 from app.schemas.reply import AgentReply
 
@@ -66,12 +67,13 @@ async def run_agent(
 
     `button_action_id` is set when the employee tapped Confirm or Cancel under a specific saved draft.
     """
+    vault = PiiVault(runtime.detector)
     initial: AgentState = {
         "employee_id": employee_id,
         "employee_email": employee_email,
         "started_at": time.perf_counter(),
         "user_message": message,
-        "vault": PiiVault(runtime.detector),
+        "vault": vault,
         "scratchpad": [],
         "seen_ids": [],
         "tool_calls": 0,
@@ -83,10 +85,14 @@ async def run_agent(
         "input_tokens": 0,
         "output_tokens": 0,
     }
-    result = await runtime.graph.ainvoke(
-        initial,
-        config={"configurable": {"db": db, "runtime": runtime}, "recursion_limit": RECURSION_LIMIT},
-    )
+    scope = audit_scope.set(AuditScope(employee_id, vault))  # lets the MCP client audit each call by itself
+    try:
+        result = await runtime.graph.ainvoke(
+            initial,
+            config={"configurable": {"db": db, "runtime": runtime}, "recursion_limit": RECURSION_LIMIT},
+        )
+    finally:
+        audit_scope.reset(scope)
     return AgentReply(
         text=result["answer"],
         blocked=bool(result.get("blocked")),

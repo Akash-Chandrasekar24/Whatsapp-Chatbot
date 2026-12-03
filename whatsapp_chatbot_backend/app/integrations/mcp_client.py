@@ -1,6 +1,8 @@
 import logging
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from typing import Any
 
 from mcp import Client
@@ -10,6 +12,7 @@ from mcp_types import TextContent
 
 from app.core.exceptions import McpError, McpToolError
 from app.schemas.agent import ToolSpec
+from app.services import mcp_audit_service
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +26,52 @@ async def _open(url: str, access_token: str) -> AsyncIterator[Client]:
 
 
 async def list_tools(url: str, access_token: str) -> list[ToolSpec]:
-    """All tools the MCP server offers to this employee."""
+    """All tools the MCP server offers to this employee. Audited like every MCP call."""
+    started_at, timer = datetime.now(UTC), time.perf_counter()
+    tools, error = None, None
+    try:
+        tools = await _list_tools(url, access_token)
+        return tools
+    except BaseException as exc:
+        error = exc
+        raise
+    finally:
+        await mcp_audit_service.record(
+            tool="list_tools",
+            started_at=started_at,
+            duration_ms=int((time.perf_counter() - timer) * 1000),
+            items=len(tools) if tools is not None else None,
+            error=error,
+            listing=True,
+        )
+
+
+async def call_tool(
+    url: str, access_token: str, name: str, arguments: dict[str, Any], *, action_id: int | None = None
+) -> str:
+    """Run one MCP tool and return its text output. Every call is written to the mcp_events audit table
+    (arguments masked, result size only). `action_id` is the confirmed draft, for writes."""
+    started_at, timer = datetime.now(UTC), time.perf_counter()
+    result, error = None, None
+    try:
+        result = await _call_tool(url, access_token, name, arguments)
+        return result
+    except BaseException as exc:
+        error = exc
+        raise
+    finally:
+        await mcp_audit_service.record(
+            tool=name,
+            started_at=started_at,
+            duration_ms=int((time.perf_counter() - timer) * 1000),
+            arguments=arguments,
+            result=result,
+            error=error,
+            action_id=action_id,
+        )
+
+
+async def _list_tools(url: str, access_token: str) -> list[ToolSpec]:
     try:
         async with _open(url, access_token) as client:
             tools = []
@@ -47,8 +95,7 @@ async def list_tools(url: str, access_token: str) -> list[ToolSpec]:
         raise McpError(f"Could not list MCP tools ({type(exc).__name__})") from exc
 
 
-async def call_tool(url: str, access_token: str, name: str, arguments: dict[str, Any]) -> str:
-    """Run one MCP tool and return its text output."""
+async def _call_tool(url: str, access_token: str, name: str, arguments: dict[str, Any]) -> str:
     try:
         async with _open(url, access_token) as client:
             result = await client.call_tool(name, arguments)

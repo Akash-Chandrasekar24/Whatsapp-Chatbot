@@ -62,6 +62,8 @@ class Settings(BaseSettings):
     whatsapp_app_secret: SecretStr | None = None  # signs every webhook call (X-Hub-Signature-256)
     whatsapp_api_version: str = "v23.0"
     whatsapp_base_url: str = "https://graph.facebook.com"
+    # Emoji reactions (👀 🔍 ✅) are messages for Meta's billing: set false to keep only the typing indicator.
+    whatsapp_reactions: bool = True
 
     # Security
     token_encryption_key: SecretStr
@@ -69,6 +71,8 @@ class Settings(BaseSettings):
     action_confirmation_minutes: int = Field(default=10, gt=0)  # how long the employee has to confirm a draft
     # False = emails, meeting invitations and so on can only go to people in the employees table.
     allow_external_recipients: bool = False
+
+    mcp_audit_retention_days: int = Field(default=180, gt=0)  # MCP call records are deleted after this (6 months)
 
     # Agent tuning (token counts are estimates: characters / 4)
     agent_recent_messages: int = Field(default=10, gt=0)

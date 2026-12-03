@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.runtime import AgentRuntime
 from app.core.config import settings
+from app.core import audit_context, progress
 from app.core.exceptions import WhatsAppError
 from app.core.rate_limit import sender_rate_limiter
 from app.db.session import SessionLocal
@@ -21,7 +22,9 @@ from app.services.summary_service import compact_if_needed
 
 logger = logging.getLogger(__name__)
 
-TEXT_ONLY_REPLY = "Sorry, I can only read text messages for now."
+REACTIONS = {"seen": "👀", "search": "🔍", "done": "✅"}
+
+TEXT_ONLY_REPLY ="Sorry, I can only read text messages for now."
 TOO_LONG_REPLY = f"Your message is too long. Please keep it under {MAX_MESSAGE_LENGTH} characters."
 
 # Agent errors: the employee got an apology instead of an answer, so the message counts as failed.
@@ -62,7 +65,20 @@ async def handle_incoming(
     """Answer one WhatsApp message (typed text, or a button tap) and send the reply. Runs in the background."""
     async with _lock_for(sender):
         async with SessionLocal() as db:
-            reply = await _build_reply(runtime, db, sender, text, button_id)
+            reacted: set[str] = set()
+
+            async def on_activity(kind: str) -> None:  # the agent says what it is doing; each emoji goes once
+                if kind not in reacted:
+                    reacted.add(kind)
+                    await _react(runtime.whatsapp, sender, message_id, kind)
+
+            token = progress.on_activity.set(on_activity)
+            request = audit_context.request_id.set(message_id)  # ties every MCP call to this message
+            try:
+                reply = await _build_reply(runtime, db, sender, message_id, text, button_id)
+            finally:
+                progress.on_activity.reset(token)
+                audit_context.request_id.reset(request)
             status, note = ("failed" if reply.note in AGENT_FAILURES else "done"), reply.note
             if reply.text is not None:  # None = stay silent (sender already warned)
                 try:
@@ -70,19 +86,41 @@ async def handle_incoming(
                 except WhatsAppError:
                     logger.exception("Could not send the WhatsApp reply")
                     status, note = "failed", "send_failed"
+            if status == "done" and reply.text is not None and reply.note != "rate_limited":
+                await _react(runtime.whatsapp, sender, message_id, "done")
             await webhook_event_service.finish_message(db, message_id, status, reply.employee_id, note)
 
         if reply.answered:
             await compact_if_needed(runtime.domo, runtime.detector, reply.employee_id)
 
 
+async def _react(whatsapp: WhatsAppClient, to: str, message_id: str, kind: str) -> None:
+    """Emoji reaction on the employee's message. Best effort: a failure is logged, never stops the answer."""
+    if not settings.whatsapp_reactions:
+        return
+    try:
+        await whatsapp.react(to, message_id, REACTIONS[kind])
+    except WhatsAppError as exc:
+        logger.warning("Could not react (%s): %s", kind, exc)
+
+
+async def _acknowledge(whatsapp: WhatsAppClient, to: str, message_id: str) -> None:
+    """Blue ticks, "typing…" and 👀 straight away, so the employee knows the message arrived."""
+    try:
+        await whatsapp.mark_read_typing(message_id)
+    except WhatsAppError as exc:
+        logger.warning("Could not show the typing indicator: %s", exc)
+    await _react(whatsapp, to, message_id, "seen")
+
+
 async def _build_reply(
-    runtime: AgentRuntime, db: AsyncSession, sender: str, text: str | None, button_id: str | None
+    runtime: AgentRuntime, db: AsyncSession, sender: str, message_id: str, text: str | None, button_id: str | None
 ) -> Reply:
     # First check, before any lookup: a sender over the limit costs us almost nothing.
     if not sender_rate_limiter.allow(sender):
         warning = RATE_LIMIT_REPLY if sender_rate_limiter.should_warn(sender) else None
         return Reply(warning, note="rate_limited")
+    await _acknowledge(runtime.whatsapp, sender, message_id)  # after the limit check, so spam costs no API calls
 
     action_id = None
     if button_id is not None:  # a tap on Confirm / Cancel: handled like the typed word, for that exact draft

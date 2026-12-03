@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from jsonschema import ValidationError as ArgumentsInvalid
 from jsonschema import validate
 from langchain_core.runnables import RunnableConfig
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent.prompts import (
@@ -25,6 +26,7 @@ from app.agent.tools import get_mcp_tools
 from app.core.config import settings
 from app.core.exceptions import McpError, MicrosoftAuthError
 from app.core.pii import PiiVault
+from app.core.progress import on_activity
 from app.core.tokens import estimate_tokens, truncate_to_tokens
 from app.integrations import mcp_client
 from app.schemas.agent import ModelDecision
@@ -37,6 +39,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 MODEL_ATTEMPTS = 2  # one retry if the model does not return valid JSON
+SEARCH_TOOLS = {"search_emails"}  # shown to the employee as "searching"
 
 
 def _deps(config: RunnableConfig) -> tuple[AsyncSession, "AgentRuntime"]:
@@ -189,6 +192,8 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         await event_service.log_event(db, "tool_rejected", "failure", employee_id, {"tool": name})
         observation = f"Tool '{name}' is not available. Use only the listed tools."
     else:
+        if name in SEARCH_TOOLS and (notify := on_activity.get()):
+            await notify("search")  # the channel can show it (WhatsApp: a 🔍 reaction)
         arguments = vault.restore_value(decision.arguments)  # placeholders back to real values
         if problem := _unknown_id(arguments, seen_ids):
             observation = problem
@@ -199,7 +204,7 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         elif name == FIND_EMPLOYEE_TOOL.name:
             observation = await _find_employee(db, state, arguments)
         elif tool.source == "local":
-            connect_url = await oauth_service.create_connect_url(db, employee_id, state["employee_email"])
+            connect_url =await oauth_service.create_connect_url(db, employee_id, state["employee_email"])
             observation = (
                 "A Microsoft sign-in link was created. It is added to your reply automatically; "
                 "do not write it yourself. Tell the employee to open it within "
@@ -345,20 +350,10 @@ async def _run_mcp_tool(
         link = await oauth_service.create_connect_url(db, employee_id, state["employee_email"])
         return "Microsoft 365 is not connected. A sign-in link was created and is added to your reply.", link
 
-    started = time.perf_counter()
-    try:
+    try:  # the call is audited in the mcp_events table by the MCP client
         text = await mcp_client.call_tool(settings.microsoft_mcp_url, token, name, arguments)
-        status = "success"
     except McpError as exc:
-        text, status = f"Tool failed: {exc}", "failure"
-    await event_service.log_event(
-        db,
-        "tool_called",
-        status,
-        employee_id,
-        {"tool": name, "argument_names": sorted(arguments)},  # names only, never values
-        int((time.perf_counter() - started) * 1000),
-    )
+        text = f"Tool failed: {exc}"
     return text, connect_url
 
 

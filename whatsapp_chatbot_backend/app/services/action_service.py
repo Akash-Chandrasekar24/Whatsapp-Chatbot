@@ -159,7 +159,9 @@ async def _execute(db: AsyncSession, employee_id: int, action_id: int, action_ty
         return await _fail(db, employee_id, action_id, spec, "Microsoft is not connected", certain=True)
 
     try:
-        await mcp_client.call_tool(settings.microsoft_mcp_url, token, spec.mcp_tool, spec.mcp_arguments(payload))
+        await mcp_client.call_tool(
+            settings.microsoft_mcp_url, token, spec.mcp_tool, spec.mcp_arguments(payload), action_id=action_id
+        )
     except McpToolError as exc:  # the tool answered with an error: it definitely did not happen
         return await _fail(db, employee_id, action_id, spec, str(exc), certain=True)
     except McpError as exc:  # no answer (e.g. timeout): it may or may not have happened

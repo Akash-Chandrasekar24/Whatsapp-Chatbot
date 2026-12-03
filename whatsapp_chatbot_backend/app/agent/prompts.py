@@ -64,7 +64,7 @@ FIND_EMPLOYEE_TOOL = ToolSpec(
     source="local",
 )
 
-TOOL_RESULT_REMOVED = "[removed: this text looked like instructions aimed at the assistant]"
+TOOL_RESULT_REMOVED ="[removed: this text looked like instructions aimed at the assistant]"
 
 RETRY_NOTICE = (
     "\n\nYour last reply was not valid JSON in the required format. "
