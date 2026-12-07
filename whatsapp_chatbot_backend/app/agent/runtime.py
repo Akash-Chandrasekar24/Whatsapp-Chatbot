@@ -7,7 +7,9 @@ from app.agent.graph import build_graph
 from app.agent.guardrails.rails import Rails
 from app.core.config import settings
 from app.core.pii import PiiDetector
+from app.integrations.decision_router import DecisionRouter
 from app.integrations.domo_client import DomoClient
+from app.integrations.llm_client import LlmClient
 from app.integrations.whatsapp_client import WhatsAppClient
 
 logger = logging.getLogger(__name__)
@@ -18,6 +20,8 @@ class AgentRuntime:
     """Heavy objects created once at startup and shared by every request."""
 
     domo: DomoClient
+    llm: LlmClient  # Claude through LiteLLM, Domo as the fallback
+    router: DecisionRouter  # decision model: classifies each message before the agent runs
     detector: PiiDetector
     rails: Rails
     graph: Any  # the compiled LangGraph
@@ -34,9 +38,15 @@ class AgentRuntime:
         else:
             logger.warning("WhatsApp is not configured (token or phone number id missing): replies are disabled")
         logger.info("Agent runtime ready")
-        return cls(domo=DomoClient(), detector=detector, rails=rails, graph=build_graph(), whatsapp=whatsapp)
+        domo = DomoClient()
+        return cls(
+            domo=domo, llm=LlmClient(domo), router=DecisionRouter(), detector=detector, rails=rails,
+            graph=build_graph(), whatsapp=whatsapp,
+        )
 
     async def close(self) -> None:
+        await self.llm.close()
+        await self.router.close()
         await self.domo.close()
         if self.whatsapp is not None:
             await self.whatsapp.close()

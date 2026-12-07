@@ -3,6 +3,7 @@ from app.models.employee import Employee
 from app.models.event import Event
 from app.models.mcp_event import McpEvent
 from app.models.message_history import MessageHistory
+from app.models.monitor import GatewaySample, HealthCheck, HttpStat
 from app.models.oauth_state import OAuthState
 from app.models.oauth_token import OAuthToken
 from app.models.pending_action import PendingAction
@@ -12,6 +13,9 @@ __all__ = [
     "ChatSummary",
     "Employee",
     "Event",
+    "GatewaySample",
+    "HealthCheck",
+    "HttpStat",
     "McpEvent",
     "MessageHistory",
     "OAuthState",

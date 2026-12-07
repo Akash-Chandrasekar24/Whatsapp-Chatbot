@@ -91,7 +91,7 @@ async def handle_incoming(
             await webhook_event_service.finish_message(db, message_id, status, reply.employee_id, note)
 
         if reply.answered:
-            await compact_if_needed(runtime.domo, runtime.detector, reply.employee_id)
+            await compact_if_needed(runtime.llm, runtime.detector, reply.employee_id)
 
 
 async def _react(whatsapp: WhatsAppClient, to: str, message_id: str, kind: str) -> None:

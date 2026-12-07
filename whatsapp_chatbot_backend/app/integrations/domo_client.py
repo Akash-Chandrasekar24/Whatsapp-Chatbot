@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.core import egress
 from app.core.config import settings
 from app.core.exceptions import DomoError
 
@@ -38,7 +39,7 @@ class DomoClient:
 
     async def generate(self, prompt: str) -> DomoResult:
         """Send a prompt to the model. Retries connection errors, 429 and 5xx."""
-        body = {"input": prompt, "model": settings.domo_model}
+        body = {"input": egress.enforce(prompt), "model": settings.domo_model}  # every prompt passes the egress check
         for attempt in range(1, MAX_ATTEMPTS + 1):
             started = time.perf_counter()
             try:

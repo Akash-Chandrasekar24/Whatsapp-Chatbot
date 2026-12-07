@@ -116,3 +116,77 @@ class TeamsMessageDraft(BaseModel):
         if not value:
             raise ValueError("must not be empty")
         return value
+
+
+def _local_naive(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo:
+        value = value.astimezone(ZoneInfo(settings.timezone)).replace(tzinfo=None)
+    return value.replace(second=0, microsecond=0)
+
+
+class CalendarEventUpdateDraft(BaseModel):
+    """A change to an existing calendar event. Only the fields that change are set."""
+
+    event_id: str = Field(min_length=1, max_length=500)
+    subject: str | None = Field(default=None, min_length=1, max_length=200)
+    start: datetime | None = None
+    end: datetime | None = None
+    location: str | None = Field(default=None, max_length=200)
+    add_attendees: list[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("event_id")
+    @classmethod
+    def strip_event_id(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("subject", "location")
+    @classmethod
+    def check_text(cls, value: str | None) -> str | None:
+        return _no_placeholders(value.strip()) if value else value
+
+    @field_validator("start", "end")
+    @classmethod
+    def to_local_naive(cls, value: datetime | None) -> datetime | None:
+        return _local_naive(value)
+
+    @field_validator("add_attendees")
+    @classmethod
+    def check_attendees(cls, value: list[str]) -> list[str]:
+        return _clean_emails(value)
+
+    @model_validator(mode="after")
+    def check_change(self) -> Self:
+        if (self.start is None) != (self.end is None):
+            raise ValueError("to change the time give both start and end")
+        if self.subject is None and self.start is None and self.location is None and not self.add_attendees:
+            raise ValueError("nothing to change: give a new title, time, location or attendees")
+        if self.start is not None and self.end is not None:
+            now = datetime.now(ZoneInfo(settings.timezone)).replace(tzinfo=None)
+            if self.end <= self.start:
+                raise ValueError("end must be after start")
+            if self.end - self.start > timedelta(hours=MAX_HOURS):
+                raise ValueError(f"an event can be at most {MAX_HOURS} hours long")
+            if self.start < now - PAST_GRACE:
+                raise ValueError("start is in the past")
+            if self.start > now + timedelta(days=MAX_DAYS_AHEAD):
+                raise ValueError("start is more than a year away")
+        return self
+
+
+class CalendarEventCancelDraft(BaseModel):
+    """Cancelling an existing calendar event, with an optional note for the attendees."""
+
+    event_id: str = Field(min_length=1, max_length=500)
+    comment: str | None = Field(default=None, max_length=500)
+
+    @field_validator("event_id")
+    @classmethod
+    def strip_event_id(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("comment")
+    @classmethod
+    def check_comment(cls, value: str | None) -> str | None:
+        return _no_placeholders(value.strip()) if value else None

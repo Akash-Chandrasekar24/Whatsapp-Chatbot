@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.pii import PiiDetector, PiiVault
 from app.core.tokens import estimate_tokens, truncate_to_tokens
 from app.db.session import SessionLocal
-from app.integrations.domo_client import DomoClient
+from app.integrations.llm_client import LlmClient
 from app.models import ChatSummary
 from app.services import event_service, message_service
 
@@ -28,7 +28,7 @@ Write at most {max_words} words. Output only the summary text.
 """
 
 
-async def compact_if_needed(domo: DomoClient, detector: PiiDetector, employee_id: int) -> None:
+async def compact_if_needed(llm: LlmClient, detector: PiiDetector, employee_id: int) -> None:
     """Replace the employee's summary when too many unsummarised tokens have built up.
 
     Runs after the reply is sent. Errors are logged, never raised.
@@ -52,7 +52,7 @@ async def compact_if_needed(domo: DomoClient, detector: PiiDetector, employee_id
                 summary=await vault.mask(context.summary or "(none yet)"),
                 messages="\n".join(masked_lines),
             )
-            result = await domo.generate(prompt)
+            result = await llm.generate(prompt, tier="light")  # summaries do not need the big model
             new_summary = truncate_to_tokens(
                 vault.restore(result.text.strip()), settings.agent_summary_max_tokens
             )

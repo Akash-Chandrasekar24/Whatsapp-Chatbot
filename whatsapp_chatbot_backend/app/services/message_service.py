@@ -25,6 +25,16 @@ async def get_context(db: AsyncSession, employee_id: int) -> ChatContext:
     )
 
 
+async def last_reply(db: AsyncSession, employee_id: int) -> str | None:
+    """The assistant's latest reply, or None if there is none yet."""
+    return await db.scalar(
+        select(MessageHistory.content)
+        .where(MessageHistory.employee_id == employee_id, MessageHistory.role == "assistant")
+        .order_by(MessageHistory.id.desc())
+        .limit(1)
+    )
+
+
 async def save_exchange(
     db: AsyncSession, employee_id: int, user_text: str, assistant_text: str, channel: str = "api"
 ) -> None:

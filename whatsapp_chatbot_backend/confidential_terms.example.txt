@@ -1,0 +1,4 @@
+# Client names, project codenames and other terms that must never reach the model.
+# One per line, any case. Copy this file to confidential_terms.txt (it is not committed) and restart the app.
+Project Falcon
+Acme Industries

@@ -29,3 +29,6 @@ Thumbs.db
 
 # Claude Code local files
 .claude/
+
+# Client names and project codenames to mask; copy confidential_terms.example.txt to confidential_terms.txt
+confidential_terms.txt

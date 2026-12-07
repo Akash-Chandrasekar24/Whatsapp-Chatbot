@@ -7,7 +7,7 @@ from server.graph import clamp_limit, graph_get
 from server.localtime import TIMEZONE, to_local
 
 MAX_DAYS = 31
-EVENT_FIELDS = "subject,start,end,isAllDay,isCancelled,location,organizer,attendees"
+EVENT_FIELDS = "id,subject,start,end,isAllDay,isCancelled,isOrganizer,location,organizer,attendees"
 MAX_ATTENDEES = 10
 
 
@@ -46,6 +46,7 @@ def _format_event(event: dict[str, Any]) -> dict[str, Any]:
         for a in event.get("attendees") or []
     ]
     return {
+        "id": event.get("id"),
         "subject": event.get("subject") or "(no title)",
         **when,
         "all_day": bool(event.get("isAllDay")),

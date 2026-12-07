@@ -11,10 +11,12 @@ class AgentState(TypedDict, total=False):
     employee_id: int
     employee_email: str
     started_at: float
+    timings: dict[str, int]  # milliseconds spent per stage, saved with the chat_completed event
 
     # The message
     user_message: str  # real text, as the employee wrote it
     masked_message: str  # same text with PII replaced by placeholders (this goes to the model)
+    route_tier: str  # "agent" (Sonnet) or "light" (Haiku), chosen by the decision router
     vault: PiiVault  # placeholder <-> real value, for this request only
 
     # Context for the model (all masked)
@@ -26,6 +28,7 @@ class AgentState(TypedDict, total=False):
 
     # Tool loop
     decision: ModelDecision | None
+    data_tag: str  # random for each request: marks text from outside (emails, chats) in the prompt
     scratchpad: list[str]  # masked tool results so far
     seen_ids: list[str]  # mail and chat ids returned by tools in this request: the only ids the model may use
     tool_calls: int

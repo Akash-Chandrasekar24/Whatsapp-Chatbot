@@ -9,7 +9,13 @@ from pydantic import BaseModel
 from app.core.config import settings
 from app.core.exceptions import McpError
 from app.integrations import mcp_client
-from app.schemas.actions import CalendarEventDraft, EmailDraft, TeamsMessageDraft
+from app.schemas.actions import (
+    CalendarEventCancelDraft,
+    CalendarEventDraft,
+    CalendarEventUpdateDraft,
+    EmailDraft,
+    TeamsMessageDraft,
+)
 from app.schemas.agent import ToolSpec
 
 Preview = Callable[[Any, dict[str, Any]], str]  # (draft, extra details we looked up) -> text for the employee
@@ -82,6 +88,72 @@ def _event_done(payload: dict[str, Any]) -> str:
     return message
 
 
+# ---------- Change or cancel an existing event ----------
+async def _event_enrich(draft: Any, token: str) -> dict[str, Any]:
+    """Look the event up, so the preview shows the real meeting (not what the model claims) and a meeting the
+    employee does not organize is refused now, not after they confirm."""
+    text = await mcp_client.call_tool(settings.microsoft_mcp_url, token, "get_event", {"event_id": draft.event_id})
+    try:
+        event = json.loads(text)
+    except ValueError as exc:
+        raise McpError("The event lookup returned an unreadable answer.") from exc
+    if not event.get("is_organizer"):
+        raise McpError("you are not the organizer of this meeting, so you cannot change or cancel it")
+    keys = ("subject", "start", "end", "location", "attendees", "attendee_count")
+    return {"current": {key: event.get(key) for key in keys}}
+
+
+def _range(current: dict[str, Any]) -> str:
+    return f"{current.get('start', '?')} - {str(current.get('end', '?')).split(' ', 1)[-1]}"
+
+
+def _notice(current: dict[str, Any], extra_people: int, what: str) -> str:
+    count = int(current.get("attendee_count") or 0) + extra_people
+    return f"{count} attendee(s) will be sent {what}." if count else "No one else is on this meeting, so no one is notified."
+
+
+def _event_update_preview(draft: CalendarEventUpdateDraft, extra: dict[str, Any]) -> str:
+    current = extra.get("current") or {}
+    lines = ["Please review this change to your meeting:", f"Meeting: {current.get('subject')} ({_range(current)})"]
+    if draft.subject:
+        lines.append(f"Title: {current.get('subject')} -> {draft.subject}")
+    if draft.start and draft.end:
+        new = f"{draft.start.strftime('%Y-%m-%d %H:%M')} - {draft.end.strftime('%H:%M')} ({settings.timezone})"
+        lines.append(f"When: {_range(current)} -> {new}")
+    if draft.location is not None:
+        lines.append(f"Location: {current.get('location') or 'none'} -> {draft.location or 'none'}")
+    if draft.add_attendees:
+        lines.append(f"Adding: {_who(draft.add_attendees, extra)}")
+    lines += [_notice(current, len(draft.add_attendees), "an update"), _valid_for()]
+    return "\n".join(lines)
+
+
+def _event_update_done(payload: dict[str, Any]) -> str:
+    current = payload.get("current") or {}
+    message = f'Done. "{payload.get("subject") or current.get("subject")}" was updated.'
+    if int(current.get("attendee_count") or 0) or payload.get("add_attendees"):
+        message += " The attendees were notified."
+    return message
+
+
+def _event_cancel_preview(draft: CalendarEventCancelDraft, extra: dict[str, Any]) -> str:
+    current = extra.get("current") or {}
+    lines = ["Please review this cancellation:", f"Meeting: {current.get('subject')}", f"When: {_range(current)}"]
+    lines.append(_notice(current, 0, "a cancellation notice"))
+    if draft.comment:
+        lines.append(f"Your note to them: {draft.comment}")
+    lines.append(_valid_for())
+    return "\n".join(lines)
+
+
+def _event_cancel_done(payload: dict[str, Any]) -> str:
+    current = payload.get("current") or {}
+    message = f'Done. "{current.get("subject")}" was cancelled.'
+    if int(current.get("attendee_count") or 0):
+        message += " The attendees were notified."
+    return message
+
+
 # ---------- Email ----------
 def _email_preview(draft: EmailDraft, extra: dict[str, Any]) -> str:
     lines = ["Please review this email:", f"To: {_who(draft.to, extra)}"]
@@ -128,6 +200,28 @@ ACTIONS: dict[str, ActionType] = {
             preview=_event_preview,
             done=_event_done,
             failed="create the event",
+        ),
+        ActionType(
+            key="calendar_event_update",
+            propose_tool="propose_calendar_event_update",
+            mcp_tool="update_event",
+            draft=CalendarEventUpdateDraft,
+            description="Saves a change to an existing calendar event for the employee to confirm. Changes nothing.",
+            preview=_event_update_preview,
+            done=_event_update_done,
+            failed="update the meeting",
+            enrich=_event_enrich,
+        ),
+        ActionType(
+            key="calendar_event_cancel",
+            propose_tool="propose_calendar_event_cancel",
+            mcp_tool="cancel_event",
+            draft=CalendarEventCancelDraft,
+            description="Saves the cancellation of an existing calendar event for the employee to confirm. Cancels nothing.",
+            preview=_event_cancel_preview,
+            done=_event_cancel_done,
+            failed="cancel the meeting",
+            enrich=_event_enrich,
         ),
         ActionType(
             key="email",

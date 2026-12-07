@@ -35,25 +35,16 @@ def mask_sensitive(text: str) -> str:
     return text
 
 
-class SensitiveDataFilter(logging.Filter):
-    """Masks sensitive values in the final, formatted log message."""
+class MaskingFormatter(logging.Formatter):
+    """Masks the whole formatted record. That includes tracebacks, which a filter on the message would miss."""
 
-    def filter(self, record: logging.LogRecord) -> bool:
-        try:
-            message = record.getMessage()
-        except Exception:  # malformed log call; let logging report it as usual
-            return True
-        masked = mask_sensitive(message)
-        if masked != message:
-            record.msg = masked
-            record.args = None
-        return True  # never drop the record, only change it
+    def format(self, record: logging.LogRecord) -> str:
+        return mask_sensitive(super().format(record))
 
 
 def setup_logging(level: str = "INFO") -> None:
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(logging.Formatter(LOG_FORMAT, datefmt=DATE_FORMAT))
-    handler.addFilter(SensitiveDataFilter())
+    handler.setFormatter(MaskingFormatter(LOG_FORMAT, datefmt=DATE_FORMAT))
 
     root = logging.getLogger()
     root.handlers.clear()

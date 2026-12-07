@@ -1,3 +1,4 @@
+import secrets
 import time
 from typing import TYPE_CHECKING
 
@@ -24,12 +25,12 @@ def build_graph():
                               +---------> save_reply <- output_guardrails
     """
     graph = StateGraph(AgentState)
-    graph.add_node("input_guardrails", nodes.input_guardrails)
-    graph.add_node("check_pending", nodes.check_pending)
-    graph.add_node("load_context", nodes.load_context)
-    graph.add_node("call_model", nodes.call_model)
-    graph.add_node("run_tool", nodes.run_tool)
-    graph.add_node("output_guardrails", nodes.output_guardrails)
+    graph.add_node("input_guardrails", nodes.timed("input", nodes.input_guardrails))
+    graph.add_node("check_pending", nodes.timed("pending", nodes.check_pending))
+    graph.add_node("load_context", nodes.timed("context", nodes.load_context))
+    graph.add_node("call_model", nodes.timed("model", nodes.call_model))
+    graph.add_node("run_tool", nodes.timed("tools", nodes.run_tool))
+    graph.add_node("output_guardrails", nodes.timed("rails_out", nodes.output_guardrails))
     graph.add_node("save_reply", nodes.save_reply)
 
     graph.add_edge(START, "input_guardrails")
@@ -74,6 +75,7 @@ async def run_agent(
         "started_at": time.perf_counter(),
         "user_message": message,
         "vault": vault,
+        "data_tag": f"untrusted-{secrets.token_hex(4)}",
         "scratchpad": [],
         "seen_ids": [],
         "tool_calls": 0,

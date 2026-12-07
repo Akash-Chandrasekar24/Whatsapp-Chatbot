@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin · GWC DATA.AI</title>
+  <link rel="icon" href="/admin/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/admin/assets/fonts.css">
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+</head>
+<body>
+  <section id="login" class="login hidden">
+    <form class="box" id="login-form" autocomplete="on">
+      <img src="/admin/assets/logo.svg" alt="GWC DATA.AI">
+      <div>
+        <h1>Admin sign-in</h1>
+        <p class="muted" style="margin:4px 0 0">AI Chief of Staff · control panel</p>
+      </div>
+      <div class="field"><label for="u">Username</label><input class="input" id="u" name="username" autocomplete="username" required></div>
+      <div class="field"><label for="p">Password</label><input class="input" id="p" name="password" type="password" autocomplete="current-password" required></div>
+      <div class="notice bad hidden" id="login-error"></div>
+      <button class="btn primary" style="justify-content:center;padding:11px" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <div id="app" class="shell hidden">
+    <aside class="side">
+      <div>
+        <div class="logo"><img src="/admin/assets/logo.svg" alt="GWC DATA.AI"></div>
+        <div class="product">AI Chief of Staff</div>
+      </div>
+      <nav class="nav" id="nav"></nav>
+      <div class="foot">Environment <b id="env">–</b><br>Signed in as <b id="who">–</b></div>
+    </aside>
+    <div class="main">
+      <header class="top">
+        <div><h1 id="title">Overview</h1><div class="sub" id="subtitle"></div></div>
+        <div class="top-right">
+          <span class="live" id="live"><i></i><span id="live-text">Live</span></span>
+          <button class="btn" id="refresh">Refresh</button>
+          <button class="btn ghost" id="logout">Sign out</button>
+        </div>
+      </header>
+      <main class="content" id="view"></main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toasts"></div>
+  <script src="/admin/assets/admin.js"></script>
+</body>
+</html>

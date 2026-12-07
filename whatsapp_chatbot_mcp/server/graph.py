@@ -41,6 +41,16 @@ async def graph_post(path: str, body: dict[str, Any]) -> dict[str, Any]:
     return await _send("POST", path, body, None)
 
 
+async def graph_patch(path: str, body: dict[str, Any]) -> dict[str, Any]:
+    """PATCH JSON to a Microsoft Graph path as the signed-in employee."""
+    return await _send("PATCH", path, body, None)
+
+
+async def graph_delete(path: str) -> dict[str, Any]:
+    """DELETE a Microsoft Graph path as the signed-in employee."""
+    return await _send("DELETE", path, None, None)
+
+
 async def _send(
     method: str, path_and_query: str, body: dict[str, Any] | None, extra_headers: dict[str, str] | None
 ) -> dict[str, Any]:

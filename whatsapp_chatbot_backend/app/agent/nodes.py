@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import time
@@ -12,14 +13,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agent.prompts import (
     BLOCKED_INPUT_REPLY,
     BLOCKED_OUTPUT_REPLY,
+    OFF_SCOPE_REPLY,
     CONNECT_TOOL,
     FALLBACK_REPLY,
     FIND_EMPLOYEE_TOOL,
     RETRY_NOTICE,
     TOOL_LIMIT_REPLY,
     TOOL_RESULT_REMOVED,
+    UNAVAILABLE_REPLY,
     build_prompt,
 )
+from app.agent import content_screen
 from app.agent.skills import active_instructions
 from app.agent.state import AgentState
 from app.agent.tools import get_mcp_tools
@@ -42,6 +46,25 @@ MODEL_ATTEMPTS = 2  # one retry if the model does not return valid JSON
 SEARCH_TOOLS = {"search_emails"}  # shown to the employee as "searching"
 
 
+def _ms(started: float) -> int:
+    return int((time.perf_counter() - started) * 1000)
+
+
+def timed(stage: str, node):
+    """Wrap a graph node so the time it takes is added to state["timings"] under `stage` (a stage that runs
+    several times, such as the model call, adds up)."""
+
+    async def wrapper(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
+        started = time.perf_counter()
+        out = await node(state, config)
+        timings = dict(state.get("timings", {}))
+        for key, ms in {**out.get("timings", {}), stage: _ms(started)}.items():
+            timings[key] = timings.get(key, 0) + ms
+        return {**out, "timings": timings}
+
+    return wrapper
+
+
 def _deps(config: RunnableConfig) -> tuple[AsyncSession, "AgentRuntime"]:
     configurable = config["configurable"]
     return configurable["db"], configurable["runtime"]
@@ -49,14 +72,58 @@ def _deps(config: RunnableConfig) -> tuple[AsyncSession, "AgentRuntime"]:
 
 # ---------- Node 1: input guardrails ----------
 async def input_guardrails(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
-    """NeMo check for prompt injection. A blocked message never reaches the model."""
+    """NeMo rails, then the decision router. A blocked message never reaches the model."""
     db, runtime = _deps(config)
-    rail = await runtime.rails.check_input(state["user_message"])
+    employee_id = state["employee_id"]
+    masked = await state["vault"].mask(state["user_message"])  # the model rails and the router only see masked text
+    started = time.perf_counter()
+    rail = await runtime.rails.check_input(state["user_message"], masked)
+    timings = {"rails_in": _ms(started)}
+    if rail is None and _is_confirm_reply(state):
+        # CONFIRM / CANCEL (typed, or a button tap) answers a saved draft. It is not a question, so the router must
+        # not judge its scope: it would refuse "confirm" as off-topic.
+        return {"blocked": False, "masked_message": masked, "route_tier": "agent", "timings": timings}
     if rail is None:
-        return {"blocked": False}
-    logger.warning("Input blocked by '%s' (employee %s)", rail, state["employee_id"])
-    await event_service.log_event(db, "chat_blocked_input", "failure", state["employee_id"], {"rail": rail})
-    return {"blocked": True, "answer": BLOCKED_INPUT_REPLY}
+        started = time.perf_counter()
+        route = await runtime.router.route(masked)
+        timings["router"] = _ms(started)
+        if await _answers_a_question(db, employee_id):
+            # "Priya", "3pm", "no": the router sees one message with no context, so an answer to the assistant's own
+            # question looks off-topic. Such a reply is never refused for scope and always gets the full model.
+            route.tier = "agent"
+            if route.block_reason == "off_scope":
+                route.block_reason = None
+        if route.verdict is not None:  # numbers only, never the message
+            v = route.verdict
+            details = {
+                "injection": round(v.injection, 3), "abusive": round(v.abusive, 3), "write": round(v.write, 3),
+                "scope": v.scope, "effort": v.effort, "tier": route.tier, "block": route.block_reason,
+            }
+            await event_service.log_event(db, "decision_route", "success", employee_id, details)
+        if route.block_reason is None:
+            return {"blocked": False, "masked_message": masked, "route_tier": route.tier, "timings": timings}
+        rail = f"decision_router:{route.block_reason}"
+    logger.warning("Input blocked by '%s' (employee %s)", rail, employee_id)
+    await event_service.log_event(db, "chat_blocked_input", "failure", employee_id, {"rail": rail})
+    return {"blocked": True, "answer": _blocked_reply(rail)}
+
+
+def _blocked_reply(rail: str) -> str:
+    if rail == "decision_router:off_scope":
+        return OFF_SCOPE_REPLY
+    if rail.endswith(":unavailable"):
+        return UNAVAILABLE_REPLY
+    return BLOCKED_INPUT_REPLY
+
+
+async def _answers_a_question(db: AsyncSession, employee_id: int) -> bool:
+    """True when the assistant's last reply asked something (ended with a question mark)."""
+    last = await message_service.last_reply(db, employee_id)
+    return bool(last) and last.rstrip().endswith("?")
+
+
+def _is_confirm_reply(state: AgentState) -> bool:
+    return state.get("button_action_id") is not None or action_service.classify_reply(state["user_message"]) is not None
 
 
 # ---------- Node 2: confirm or cancel a waiting draft ----------
@@ -108,7 +175,7 @@ async def load_context(state: AgentState, config: RunnableConfig) -> dict[str, A
     ]
 
     return {
-        "masked_message": await vault.mask(state["user_message"]),
+        "masked_message": state.get("masked_message") or await vault.mask(state["user_message"]),
         "summary": await vault.mask(context.summary) if context.summary else None,
         "history": history,
         "microsoft_state": _microsoft_state(token is not None, tools),
@@ -127,7 +194,7 @@ def _microsoft_state(connected: bool, tools: list) -> str:
 
 # ---------- Node 4: call the model ----------
 async def call_model(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
-    """Ask Domo what to do next: call a tool, or give the final answer."""
+    """Ask the model (Claude via LiteLLM, Domo as fallback) what to do next: call a tool, or give the final answer."""
     _, runtime = _deps(config)
     prompt = build_prompt(
         skills=state["skills"],
@@ -136,6 +203,7 @@ async def call_model(state: AgentState, config: RunnableConfig) -> dict[str, Any
         history=state["history"],
         user_message=state["masked_message"],
         scratchpad=state["scratchpad"],
+        data_tag=state.get("data_tag", "untrusted-data"),
     )
 
     usage = {
@@ -145,7 +213,7 @@ async def call_model(state: AgentState, config: RunnableConfig) -> dict[str, Any
     }
     decision = None
     for _ in range(MODEL_ATTEMPTS):
-        result = await runtime.domo.generate(prompt)
+        result = await runtime.llm.generate(prompt, state.get("route_tier", "agent"))
         usage["model_calls"] += 1
         usage["input_tokens"] += result.input_tokens
         usage["output_tokens"] += result.output_tokens
@@ -186,6 +254,7 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
     confirmation_text = state.get("confirmation_text")
     confirmation_action_id = state.get("confirmation_action_id")
     seen_ids = list(state.get("seen_ids", []))
+    from_outside = False  # True when the result holds text written by someone else (an email, a chat, an invite)
 
     tool = next((t for t in state["tools"] if t.name == name), None)
     if tool is None:  # not on the allowlist, or does not exist
@@ -214,10 +283,16 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
             observation, connect_url = await _run_mcp_tool(db, state, name, arguments, connect_url)
             observation = await _screen_observation(runtime, db, employee_id, name, observation)
             seen_ids += _collect_ids(observation)
+            from_outside = True
 
-    observation = await _mask_observation(vault, observation)
+    started = time.perf_counter()
+    observation = await _finish_observation(
+        runtime, db, employee_id, vault, name, observation, state.get("data_tag", "untrusted-data") if from_outside else None
+    )
+    inspect_ms = _ms(started) if from_outside else 0
     arguments_shown = json.dumps(decision.arguments, ensure_ascii=False)
     return {
+        "timings": {"inspect": inspect_ms},
         "scratchpad": [*state["scratchpad"], f"[{state['tool_calls'] + 1}] {name}({arguments_shown}) ->\n{observation}"],
         "tool_calls": state["tool_calls"] + 1,
         "connect_url": connect_url,
@@ -244,7 +319,7 @@ async def _find_employee(db: AsyncSession, state: AgentState, arguments: dict[st
     return json.dumps([{"name": m.name, "email": m.email} for m in matches], ensure_ascii=False)
 
 
-ID_ARGUMENTS = ("message_id", "chat_id")
+ID_ARGUMENTS = ("message_id", "message_ids", "chat_id", "event_id")
 
 
 def _collect_ids(observation: str) -> list[str]:
@@ -261,7 +336,8 @@ def _unknown_id(arguments: dict[str, Any], seen_ids: list[str]) -> str | None:
     """The model must take ids from a tool result in THIS request, never from memory or the chat history."""
     for name in ID_ARGUMENTS:
         value = arguments.get(name)
-        if value is not None and value not in seen_ids:
+        values = value if isinstance(value, list) else [value]  # message_ids is a list
+        if any(v is not None and v not in seen_ids for v in values):
             return f"Invalid {name}: use an id from a list or search result in this request. Call that tool first."
     return None
 
@@ -301,12 +377,12 @@ async def _screen_observation(
     if isinstance(data, list):
         kept = []
         for item in data:
-            if await runtime.rails.check_input(json.dumps(item, ensure_ascii=False)):
+            if await _looks_like_instructions(runtime, json.dumps(item, ensure_ascii=False)):
                 removed += 1
                 item = {"removed": TOOL_RESULT_REMOVED}
             kept.append(item)
         result = json.dumps(kept, ensure_ascii=False) if removed else observation
-    elif await runtime.rails.check_input(observation):
+    elif await _looks_like_instructions(runtime, observation):
         removed, result = 1, TOOL_RESULT_REMOVED
     else:
         result = observation
@@ -317,14 +393,71 @@ async def _screen_observation(
     return result
 
 
-async def _mask_observation(vault: PiiVault, observation: str) -> str:
-    """Mask a tool result and cut it to the size limit. JSON results are masked value by value."""
+async def _looks_like_instructions(runtime: "AgentRuntime", text: str) -> bool:
+    """Fast checks, no network: the NeMo regex rails and the patterns written for text from outside."""
+    return bool(await runtime.rails.check_input(text, models=False) or content_screen.suspicious(text))
+
+
+async def _finish_observation(
+    runtime: "AgentRuntime", db: AsyncSession, employee_id: int, vault: PiiVault, tool: str, observation: str,
+    data_tag: str | None,
+) -> str:
+    """Mask a tool result and cut it to the size limit. JSON results are masked value by value.
+
+    `data_tag` is set for text written by someone else: it is checked by the Jev model (one call for the whole
+    result) and then wrapped in the request's secret tag, so the model reads it as data.
+    """
     try:
         data = json.loads(observation)
     except ValueError:  # plain text
-        return await vault.mask(truncate_to_tokens(observation, settings.agent_tool_result_max_tokens))
-    masked = json.dumps(await vault.mask_value(data), ensure_ascii=False)
-    return truncate_to_tokens(masked, settings.agent_tool_result_max_tokens)
+        masked: Any = await vault.mask(truncate_to_tokens(observation, settings.agent_tool_result_max_tokens))
+    else:
+        masked = await vault.mask_value(data)
+    if data_tag is not None and settings.content_inspection_mode != "off":
+        masked = await _inspect(runtime, db, employee_id, tool, masked)
+    text = masked if isinstance(masked, str) else json.dumps(masked, ensure_ascii=False)
+    text = truncate_to_tokens(text, settings.agent_tool_result_max_tokens)
+    return content_screen.wrap(text, data_tag) if data_tag is not None else text
+
+
+async def _inspect(runtime: "AgentRuntime", db: AsyncSession, employee_id: int, tool: str, masked: Any) -> Any:
+    """Ask the Jev model whether this (masked) result contains instructions aimed at the assistant.
+
+    One call covers the whole result. Only if it says yes is each item of a list checked on its own, so one bad
+    email removes just itself. If no single item can be blamed, the whole result is removed.
+    """
+    text = masked if isinstance(masked, str) else json.dumps(masked, ensure_ascii=False)
+    if len(text) < 40:  # nothing there to hide an instruction in
+        return masked
+    limit = settings.content_inspection_threshold
+    score = await runtime.router.inspect(truncate_to_tokens(text, settings.agent_tool_result_max_tokens))
+    if score is None and settings.guardrail_fail_mode == "closed" and settings.content_inspection_mode == "enforce":
+        logger.warning("Content inspection unavailable, tool result from '%s' dropped (fail closed)", tool)
+        return TOOL_RESULT_REMOVED
+    if score is None or score < limit:
+        return masked
+
+    flagged: list[bool] | None = None
+    if isinstance(masked, list) and len(masked) > 1:
+        scores = await asyncio.gather(*(runtime.router.inspect(json.dumps(i, ensure_ascii=False)) for i in masked))
+        flagged = [s is not None and s >= limit for s in scores]
+        if not any(flagged):
+            flagged = None
+    removed = sum(flagged) if flagged else 1
+    enforcing = settings.content_inspection_mode == "enforce"
+    logger.warning(
+        "Tool result from '%s' looks like instructions to the assistant: %d item(s) %s (employee %s)",
+        tool, removed, "removed" if enforcing else "noted (log mode)", employee_id,
+    )
+    await event_service.log_event(
+        db, "tool_result_blocked" if enforcing else "tool_result_flagged", "failure", employee_id,
+        {"tool": tool, "removed": removed, "by": "model", "score": round(score, 2)},
+    )
+    if not enforcing:
+        return masked
+    if flagged:
+        return [{"removed": TOOL_RESULT_REMOVED} if bad else item for item, bad in zip(masked, flagged)]
+    return TOOL_RESULT_REMOVED
 
 
 async def _run_mcp_tool(
@@ -361,9 +494,10 @@ async def _run_mcp_tool(
 async def output_guardrails(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
     """Put real values back, check the reply for leaks, add the sign-in link or the confirmation text."""
     db, runtime = _deps(config)
-    reply = state["vault"].restore(state.get("answer") or FALLBACK_REPLY)
+    masked_reply = state.get("answer") or FALLBACK_REPLY
+    reply = state["vault"].restore(masked_reply)
 
-    rail = await runtime.rails.check_output(reply)
+    rail = await runtime.rails.check_output(reply, masked_reply, state.get("masked_message") or ".")
     if rail:
         logger.warning("Reply blocked by '%s' (employee %s)", rail, state["employee_id"])
         await event_service.log_event(db, "chat_blocked_output", "failure", state["employee_id"], {"rail": rail})
@@ -402,6 +536,7 @@ async def save_reply(state: AgentState, config: RunnableConfig) -> dict[str, Any
             "input_tokens": state["input_tokens"],
             "output_tokens": state["output_tokens"],
             "tool_calls": state["tool_calls"],
+            "timings_ms": state.get("timings", {}),
         },
         duration_ms=int((time.perf_counter() - state["started_at"]) * 1000),
     )

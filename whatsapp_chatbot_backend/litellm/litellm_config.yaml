@@ -1,0 +1,115 @@
+# LiteLLM proxy config. Run it inside your own network, from this folder (litellm/). Easiest: start_litellm.bat
+#   (it reads the backend .env). By hand:
+#   ANTHROPIC_API_KEY=... LITELLM_MASTER_KEY=... litellm --config litellm_config.yaml --port 4000
+# With uvx (the Prometheus metrics below need the extra prometheus_client package, or the proxy will not start):
+#   uvx --from "litellm[proxy]==1.112.1" --with prometheus_client litellm --config litellm_config.yaml --port 4000
+# Then in the backend .env:  LITELLM_BASE_URL=http://localhost:4000/v1  and  LITELLM_API_KEY=<the master key>
+# Domo is a model here too (litellm_domo.py is its adapter), and it is the fallback for Sonnet and Haiku.
+# The proxy also needs DOMO_BASE_URL, DOMO_API_KEY and DOMO_MODEL in its environment (same values as the backend .env).
+
+model_list:
+  - model_name: sonnet # the agent loop (LITELLM_AGENT_MODEL)
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      rpm: 100 # RATE LIMIT: requests per minute for this deployment (set to your Anthropic tier's limit)
+      tpm: 400000 # RATE LIMIT: tokens per minute. One message with tools can use ~60,000 (5 calls x 12,000-token prompts)
+      timeout: 45 # TIMEOUT: seconds to wait for one try before it counts as failed
+  # LOAD BALANCING: add a second deployment under the SAME model_name and LiteLLM spreads calls across both
+  # (a second API key to double the rate limit, or the same model on Bedrock/Vertex). Uncomment to use:
+  # - model_name: sonnet
+  #   litellm_params:
+  #     model: anthropic/claude-sonnet-5-5
+  #     api_key: os.environ/ANTHROPIC_API_KEY_2
+  #     rpm: 50 # optional: requests per minute this deployment may take
+  - model_name: haiku # summaries and simple messages (LITELLM_LIGHT_MODEL)
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      rpm: 200
+      tpm: 400000
+      timeout: 20
+  - model_name: domo # the fallback (and what answers if there is no Anthropic key). Adapter: litellm_domo.py
+    litellm_params:
+      model: domo/text-generation # "domo/" picks the adapter; the real Domo model comes from DOMO_MODEL
+      timeout: 60
+
+router_settings:
+  # LOAD BALANCING: how a call picks one deployment of a model_name.
+  # simple-shuffle (random, default) | least-busy | latency-based-routing | usage-based-routing-v2
+  # usage-based-routing-v2 is the strategy that enforces the rpm / tpm limits above.
+  routing_strategy: usage-based-routing-v2
+  num_retries: 2 # RETRY LIMIT: tries after the first one, for errors not listed in retry_policy
+  timeout: 60 # TIMEOUT: ceiling for any model without its own timeout
+  # RETRY LIMIT per kind of error: retrying a bad key or a bad request only delays the Domo fallback.
+  retry_policy:
+    AuthenticationErrorRetries: 0
+    BadRequestErrorRetries: 0
+    ContentPolicyViolationErrorRetries: 0
+    TimeoutErrorRetries: 1 # worst case for Sonnet: 45 s x 2 tries, then Domo
+    RateLimitErrorRetries: 2
+    InternalServerErrorRetries: 2
+
+  # FALLBACK: if a model fails after its retries, the next one in the list answers. Domo is the fallback for both
+  # Claude models (no Claude-to-Claude fallback on purpose). Domo is slower than Haiku but is a separate provider.
+  fallbacks: [{ "sonnet": ["domo"] }, { "haiku": ["domo"] }]
+  # DYNAMIC MODEL FALLBACK: `default_fallbacks: [domo]` would cover any model with no entry above.
+  # Also dynamic: context_window_fallbacks (prompt too long) and content_policy_fallbacks (provider refusal) move a call
+  # to another model. Off, because Sonnet and Haiku have the same window.
+  # A single request can also set its own list: {"model": "sonnet", "fallbacks": ["domo"], ...}
+
+  # A deployment that fails 3 times in a minute is skipped for 30 s, so calls go to the healthy one (or the fallback).
+  allowed_fails: 3
+  cooldown_time: 30
+
+litellm_settings:
+  custom_provider_map: [{ provider: domo, custom_handler: litellm_domo.domo_llm }] # the Domo adapter
+  turn_off_message_logging: true # never keep prompts or answers in LiteLLM's logs and callbacks
+  drop_params: true # ignore request fields a model does not accept
+
+  # METRICS: Prometheus counters and latency histograms (requests, failures, tokens, time per model) at GET /metrics.
+  # Numbers and model names only: no prompts or answers. The endpoint needs the master key, so in prometheus.yml:
+  #   scrape_configs:
+  #     - job_name: litellm
+  #       metrics_path: /metrics/
+  #       authorization: { credentials: <the master key> }
+  #       static_configs: [{ targets: ["localhost:4000"] }]
+  # Useful ones: litellm_request_total_latency_metric, litellm_llm_api_latency_metric (per model),
+  # litellm_proxy_failed_requests_metric_total, litellm_total_tokens_metric_total.
+  success_callback: ["prometheus"]
+  failure_callback: ["prometheus"]
+
+  # CACHE: an identical (already masked) prompt gets the stored answer for 5 minutes instead of a new model call.
+  # In-process memory only: nothing is written to disk or Redis, and it is gone when the proxy restarts.
+  # Hits are rare in an agent loop (dates and tool results change the prompt), so expect small savings.
+  # For several proxies sharing one cache, use type: redis (host / port / password: os.environ/REDIS_PASSWORD).
+  cache: true
+  cache_params:
+    type: local
+    ttl: 300 # seconds
+    supported_call_types: ["acompletion"]
+
+# GUARDRAILS: the backend already runs them before the proxy (NeMo Guardrails, the decision router, PII masking and the
+# egress check), so none are switched on here. LiteLLM can run its own as a second net, for every caller of the proxy:
+# guardrails:
+#   - guardrail_name: presidio-pii
+#     litellm_params:
+#       guardrail: presidio # needs the Presidio analyzer/anonymizer services (PRESIDIO_ANALYZER_API_BASE, ...)
+#       mode: pre_call # pre_call = check the prompt, post_call = check the answer, during_call = in parallel
+#       default_on: true # apply to every request
+
+# MCP GATEWAY: tool calls to our Microsoft MCP server can go through this proxy, so they show up in the same metrics as
+# the model calls. The backend uses it only when MCP_GATEWAY_URL=http://localhost:4000/mcp is set in its .env.
+# - Tools are listed here as "microsoft-<tool>"; the backend removes and adds the prefix, so its tool names do not change.
+# - The employee's Microsoft token (Authorization) and our call signature (X-MCP-*) are passed on unchanged. The backend
+#   sends its own proxy key in x-litellm-api-key, because Authorization belongs to the employee's token.
+# - No database is needed for this.
+mcp_servers:
+  microsoft:
+    url: os.environ/MICROSOFT_MCP_URL
+    transport: http
+    extra_headers: ["Authorization", "X-MCP-Claims", "X-MCP-Signature"]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Do not add a database or store_prompts_in_spend_logs: prompts would be stored there.

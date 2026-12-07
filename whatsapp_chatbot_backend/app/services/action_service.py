@@ -72,7 +72,7 @@ async def _check_recipients(db: AsyncSession, draft: Any) -> dict[str, Any]:
     Returns {"names": {email: "First Last"}} for the preview. Unless ALLOW_EXTERNAL_RECIPIENTS is on, an address
     that is not an active employee is refused: messages and invitations can only go to colleagues.
     """
-    addresses = [a for field in ("to", "cc", "attendees") for a in getattr(draft, field, None) or []]
+    addresses = [a for field in ("to", "cc", "attendees", "add_attendees") for a in getattr(draft, field, None) or []]
     if not addresses:
         return {}
     names = await employee_service.names_by_email(db, addresses)
@@ -95,7 +95,7 @@ async def _look_up(db: AsyncSession, employee_id: int, spec: ActionType, draft: 
     except MicrosoftAuthError as exc:
         raise ActionInvalid("Microsoft is temporarily unavailable. Ask the employee to try again later.") from exc
     except McpError as exc:
-        raise ActionInvalid(f"Could not check the details with Microsoft ({exc}). The item may not exist.") from exc
+        raise ActionInvalid(f"Could not check the details with Microsoft ({exc}).") from exc
 
 
 async def resolve(db: AsyncSession, employee_id: int, decision: str, action_id: int | None = None) -> str | None:

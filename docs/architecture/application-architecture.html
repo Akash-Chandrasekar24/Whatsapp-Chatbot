@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application architecture · GWC DATA.AI</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+  body { margin:0; background:#f8f8fa; font-family:"DM Sans",system-ui,sans-serif; color:#111; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; padding:16px 28px; background:#fff; border-bottom:1px solid #e6e6e6; }
+  header img { height:34px; } header h1 { font:600 18px Poppins,system-ui,sans-serif; margin:0; }
+  header p { margin:0; color:#525252; font-size:13px; }
+  .legend span { white-space:nowrap; }
+  .legend { margin-left:auto; display:flex; gap:16px; font-size:12.5px; color:#525252; }
+  .legend i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  main { padding:18px 24px 30px; } svg { width:100%; height:auto; display:block; max-width:1500px; margin:0 auto; background:#fff; border:1px solid #e6e6e6; border-radius:14px; }
+  svg text { font-family:"DM Sans",system-ui,sans-serif; }
+  .t { font:600 14.5px Poppins,system-ui,sans-serif; fill:#111; } .s { font-size:12px; fill:#525252; }
+  .cap { font:700 11px "DM Sans",system-ui,sans-serif; letter-spacing:.09em; fill:#8a8a93; } .b { font:700 11px "DM Sans",sans-serif; fill:#fff; }
+</style></head><body>
+<header><img src="https://gwcdata.ai/images/logo.svg" alt="GWC DATA.AI"><div><h1>AI Chief of Staff · application architecture</h1><p>WhatsApp assistant for Outlook, Calendar and Teams, with admin dashboard and monitoring</p></div>
+<div class="legend"><span><i style="background:#7030b1"></i>Application</span><span><i style="background:#f97316"></i>Admin &amp; monitoring</span><span><i style="background:#6e2b8b"></i>Models &amp; tools</span><span><i style="background:#dcdce2"></i>External</span></div></header>
+<main><svg viewBox="0 70 1340 1040" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Application architecture">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7030b1"/></marker>
+<marker id="as" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M10 0 L0 5 L10 10 z" fill="#7030b1"/></marker>
+<marker id="ao" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#f97316"/></marker>
+<marker id="aos" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M10 0 L0 5 L10 10 z" fill="#f97316"/></marker>
+</defs>
+<text x="60" y="96" class="cap">PEOPLE &amp; EXTERNAL SERVICES</text>
+<text x="60" y="682" class="cap">MODELS &amp; TOOLS</text>
+<text x="60" y="852" class="cap">DATA</text>
+<g><rect x="60" y="110" width="260" height="70" rx="12" fill="#f3f3f6" stroke="#dcdce2"/>
+<text x="190.0" y="140" text-anchor="middle" class="t">Employee</text>
+<text x="190.0" y="162" text-anchor="middle" class="s">WhatsApp on their phone</text></g>
+<g><rect x="360" y="110" width="260" height="70" rx="12" fill="#f3f3f6" stroke="#dcdce2"/>
+<text x="490.0" y="140" text-anchor="middle" class="t">Meta WhatsApp Cloud API</text>
+<text x="490.0" y="162" text-anchor="middle" class="s">delivers and sends messages</text></g>
+<g><rect x="660" y="110" width="260" height="70" rx="12" fill="#f3f3f6" stroke="#dcdce2"/>
+<text x="790.0" y="140" text-anchor="middle" class="t">Admin</text>
+<text x="790.0" y="162" text-anchor="middle" class="s">browser · /admin</text></g>
+<g><rect x="1000" y="110" width="260" height="70" rx="12" fill="#f3f3f6" stroke="#dcdce2"/>
+<text x="1130.0" y="140" text-anchor="middle" class="t">Microsoft Entra ID</text>
+<text x="1130.0" y="162" text-anchor="middle" class="s">employee sign-in (OAuth)</text></g>
+<rect x="40" y="215" width="1220" height="420" rx="18" fill="rgba(113,41,143,0.05)" stroke="#d9c3e8"/>
+<text x="1240" y="243" text-anchor="end" class="cap" style="fill:#6e2b8b">BACKEND · FASTAPI · PORT 8000</text>
+<g><rect x="60" y="265" width="260" height="150" rx="12" fill="#ffffff" stroke="#e6e6e6"/>
+<path d="M60 277 a12 12 0 0 1 12 -12 h236 a12 12 0 0 1 12 12 v0 h-260 z" fill="#7030b1"/>
+<text x="76" y="299" class="t">WhatsApp webhook</text>
+<text x="76" y="323" class="s">HMAC-SHA256 signature check</text>
+<text x="76" y="343" class="s">Duplicate check · rate limit 10/min</text>
+<text x="76" y="363" class="s">Acknowledge fast, answer in background</text>
+</g>
+<g><rect x="340" y="265" width="380" height="150" rx="12" fill="#ffffff" stroke="#e6e6e6"/>
+<path d="M340 277 a12 12 0 0 1 12 -12 h356 a12 12 0 0 1 12 12 v0 h-380 z" fill="#7030b1"/>
+<text x="356" y="299" class="t">Agent (LangGraph)</text>
+<text x="356" y="323" class="s">guardrails → pending draft → load context</text>
+<text x="356" y="343" class="s">model ⇄ tool loop, max 5 tool calls</text>
+<text x="356" y="363" class="s">output guardrails → save reply</text>
+</g>
+<g><rect x="740" y="265" width="500" height="150" rx="12" fill="#fff8f2" stroke="#fbd5b5"/>
+<path d="M740 277 a12 12 0 0 1 12 -12 h476 a12 12 0 0 1 12 12 v0 h-500 z" fill="#f97316"/>
+<text x="756" y="299" class="t">Admin dashboard</text>
+<text x="756" y="323" class="s">UI at /admin · API at /admin/api</text>
+<text x="756" y="343" class="s">Sign-in cookie (HMAC-signed, 8 h) + CSRF header</text>
+<text x="756" y="363" class="s">Employees: add, remove, CSV import</text>
+<text x="756" y="383" class="s">Metrics · uptime · activity log · architecture</text>
+</g>
+<g><rect x="60" y="435" width="380" height="170" rx="12" fill="#fff8f2" stroke="#fbd5b5"/>
+<path d="M60 447 a12 12 0 0 1 12 -12 h356 a12 12 0 0 1 12 12 v0 h-380 z" fill="#f97316"/>
+<text x="76" y="469" class="t">Monitoring</text>
+<text x="76" y="493" class="s">Probes DB, MCP, LiteLLM, Domo, WhatsApp</text>
+<text x="76" y="513" class="s">every 60 s → health_checks</text>
+<text x="76" y="533" class="s">Request counters per route → http_stats</text>
+<text x="76" y="553" class="s">Uptime = probes answered; a missed</text>
+<text x="76" y="573" class="s">heartbeat counts as downtime</text>
+</g>
+<g><rect x="460" y="435" width="380" height="170" rx="12" fill="#ffffff" stroke="#e6e6e6"/>
+<path d="M460 447 a12 12 0 0 1 12 -12 h356 a12 12 0 0 1 12 12 v0 h-380 z" fill="#7030b1"/>
+<text x="476" y="469" class="t">Guardrails &amp; privacy</text>
+<text x="476" y="493" class="s">PII vault: mask before the model, restore after</text>
+<text x="476" y="513" class="s">NeMo rails · Jev decision router</text>
+<text x="476" y="533" class="s">Egress check · hidden-instruction screen</text>
+<text x="476" y="553" class="s">Draft → employee CONFIRM → write</text>
+</g>
+<g><rect x="860" y="435" width="380" height="170" rx="12" fill="#ffffff" stroke="#e6e6e6"/>
+<path d="M860 447 a12 12 0 0 1 12 -12 h356 a12 12 0 0 1 12 12 v0 h-380 z" fill="#7030b1"/>
+<text x="876" y="469" class="t">Services</text>
+<text x="876" y="493" class="s">Microsoft OAuth (PKCE)</text>
+<text x="876" y="513" class="s">Tokens encrypted with Fernet</text>
+<text x="876" y="533" class="s">Drafts and CONFIRM / CANCEL</text>
+<text x="876" y="553" class="s">Chat summaries · audit events</text>
+</g>
+<g><rect x="60" y="690" width="290" height="110" rx="12" fill="#ffffff" stroke="#e6e6e6"/>
+<path d="M60 702 a12 12 0 0 1 12 -12 h266 a12 12 0 0 1 12 12 v0 h-290 z" fill="#6e2b8b"/>
+<text x="76" y="724" class="t">LLM gateway · LiteLLM :4000</text>
+<text x="76" y="748" class="s">Claude Sonnet / Haiku (Anthropic)</text>
+<text x="76" y="768" class="s">Domo AI fallback · limits · retries</text>
+</g>
+<g><rect x="390" y="690" width="290" height="110" rx="12" fill="#ffffff" stroke="#e6e6e6"/>
+<path d="M390 702 a12 12 0 0 1 12 -12 h266 a12 12 0 0 1 12 12 v0 h-290 z" fill="#6e2b8b"/>
+<text x="406" y="724" class="t">Safety models</text>
+<text x="406" y="748" class="s">Jev decision router (scores each message)</text>
+<text x="406" y="768" class="s">NemoGuard rails (optional)</text>
+</g>
+<g><rect x="720" y="690" width="260" height="110" rx="12" fill="#ffffff" stroke="#e6e6e6"/>
+<path d="M720 702 a12 12 0 0 1 12 -12 h236 a12 12 0 0 1 12 12 v0 h-260 z" fill="#6e2b8b"/>
+<text x="736" y="724" class="t">MCP server :8080</text>
+<text x="736" y="748" class="s">15 Outlook, Calendar, Teams tools</text>
+<text x="736" y="768" class="s">Signed calls · employee&#x27;s own token</text>
+</g>
+<g><rect x="1020" y="690" width="240" height="110" rx="12" fill="#f3f3f6" stroke="#dcdce2"/>
+<text x="1140.0" y="720" text-anchor="middle" class="t">Microsoft Graph</text>
+<text x="1140.0" y="742" text-anchor="middle" class="s">Outlook · Calendar · Teams</text></g>
+<g><rect x="60" y="862" width="1200" height="100" rx="12" fill="#ffffff" stroke="#e6e6e6"/>
+<path d="M60 874 a12 12 0 0 1 12 -12 h1176 a12 12 0 0 1 12 12 v0 h-1200 z" fill="#43145e"/>
+<text x="76" y="896" class="t">PostgreSQL</text>
+<text x="76" y="920" class="s">employees · message_history · oauth_tokens (encrypted) · pending_actions · events · mcp_events · webhook_events · health_checks · http_stats</text>
+<text x="76" y="940" class="s">Retention: MCP audit 180 days · health probes and request counters 30 days (set in .env)</text>
+</g>
+<path d="M320 145 L360 145" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)" marker-start="url(#as)"/>
+<path d="M490 180 L490 205 L190 205 L190 265" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)"/>
+<text x="205" y="200" text-anchor="start" font-size="11" fill="#525252" font-weight="600">POST /webhook/whatsapp</text>
+<path d="M790 180 L790 265" stroke="#f97316" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#ao)" marker-start="url(#aos)"/>
+<rect x="798" y="220" width="96.24000000000001" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="802" y="232" text-anchor="start" font-size="11" fill="#525252" font-weight="600">HTTPS · cookie</text>
+<path d="M320 340 L340 340" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M530 415 L530 435" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)" marker-start="url(#as)"/>
+<path d="M650 635 L650 662" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M205 662 H850" stroke="#7030b1" stroke-width="2" fill="none"/>
+<path d="M205 662 L205 690" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M535 662 L535 690" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M850 662 L850 690" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="666" y="644" width="219.44000000000003" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="670" y="656" text-anchor="start" font-size="11" fill="#525252" font-weight="600">masked prompts · signed tool calls</text>
+<path d="M980 745 L1020 745" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M1000 635 L1000 862" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" marker-end="url(#a)" marker-start="url(#as)"/>
+<rect x="1006" y="823" width="28.48" height="18" rx="4" fill="#ffffff" opacity="0.92"/>
+<text x="1010" y="835" text-anchor="start" font-size="11" fill="#525252" font-weight="600">SQL</text>
+<path d="M1260 145 L1300 145 L1300 520 L1240 520" stroke="#7030b1" stroke-width="2" fill="none" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#a)"/>
+<text x="1322" y="470" text-anchor="start" font-size="11" fill="#525252" font-weight="600" transform="rotate(90 1322 470)">sign-in link + callback</text>
+<text x="60" y="1000" class="cap">HOW A MESSAGE FLOWS</text>
+<rect x="60" y="1014" width="285" height="38" rx="10" fill="#ffffff" stroke="#e6e6e6"/>
+<circle cx="80" cy="1033" r="10" fill="#7030b1"/><text x="80" y="1037" text-anchor="middle" class="b">1</text>
+<text x="98" y="1037" class="s" font-size="11.5">Employee sends a WhatsApp message</text>
+<rect x="365" y="1014" width="285" height="38" rx="10" fill="#ffffff" stroke="#e6e6e6"/>
+<circle cx="385" cy="1033" r="10" fill="#7030b1"/><text x="385" y="1037" text-anchor="middle" class="b">2</text>
+<text x="403" y="1037" class="s" font-size="11.5">Webhook is called, signature checked</text>
+<rect x="670" y="1014" width="285" height="38" rx="10" fill="#ffffff" stroke="#e6e6e6"/>
+<circle cx="690" cy="1033" r="10" fill="#7030b1"/><text x="690" y="1037" text-anchor="middle" class="b">3</text>
+<text x="708" y="1037" class="s" font-size="11.5">Personal data is masked, guardrails run</text>
+<rect x="975" y="1014" width="285" height="38" rx="10" fill="#ffffff" stroke="#e6e6e6"/>
+<circle cx="995" cy="1033" r="10" fill="#7030b1"/><text x="995" y="1037" text-anchor="middle" class="b">4</text>
+<text x="1013" y="1037" class="s" font-size="11.5">Agent asks the model via LiteLLM</text>
+<rect x="60" y="1062" width="285" height="38" rx="10" fill="#ffffff" stroke="#e6e6e6"/>
+<circle cx="80" cy="1081" r="10" fill="#7030b1"/><text x="80" y="1085" text-anchor="middle" class="b">5</text>
+<text x="98" y="1085" class="s" font-size="11.5">MCP tools run as the employee</text>
+<rect x="365" y="1062" width="285" height="38" rx="10" fill="#ffffff" stroke="#e6e6e6"/>
+<circle cx="385" cy="1081" r="10" fill="#7030b1"/><text x="385" y="1085" text-anchor="middle" class="b">6</text>
+<text x="403" y="1085" class="s" font-size="11.5">Reads are screened; writes become drafts</text>
+<rect x="670" y="1062" width="285" height="38" rx="10" fill="#ffffff" stroke="#e6e6e6"/>
+<circle cx="690" cy="1081" r="10" fill="#7030b1"/><text x="690" y="1085" text-anchor="middle" class="b">7</text>
+<text x="708" y="1085" class="s" font-size="11.5">Reply is unmasked and checked</text>
+<rect x="975" y="1062" width="285" height="38" rx="10" fill="#ffffff" stroke="#e6e6e6"/>
+<circle cx="995" cy="1081" r="10" fill="#7030b1"/><text x="995" y="1085" text-anchor="middle" class="b">8</text>
+<text x="1013" y="1085" class="s" font-size="11.5">Saved to PostgreSQL, sent via WhatsApp</text>
+</svg></main></body></html>
