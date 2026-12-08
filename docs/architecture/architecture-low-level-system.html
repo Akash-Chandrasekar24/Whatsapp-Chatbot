@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Chief of Staff · low-level system architecture · GWC DATA.AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Poppins:wght@500;600;700&display=swap">
+<style>
+  body { margin:0; background:#f6f3fa; font-family:"DM Sans",system-ui,sans-serif; color:#111827; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px; padding:16px 28px; background:#fff; border-bottom:1px solid #e5e7eb; position:sticky; top:0; z-index:5; }
+  header img { height:36px; } header h1 { font:600 19px Poppins,system-ui,sans-serif; margin:0; }
+  header p { margin:2px 0 0; color:#4b5563; font-size:13px; }
+  .legend { margin-left:auto; display:flex; flex-wrap:wrap; gap:8px 16px; font-size:12.5px; color:#4b5563; }
+  .legend span { white-space:nowrap; display:inline-flex; align-items:center; gap:6px; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; }
+  main { padding:18px 20px 40px; overflow-x:auto; }
+  svg { width:100%; min-width:1500px; height:auto; display:block; margin:0 auto; background:#fff; border:1px solid #e5e7eb; border-radius:16px; }
+  svg text { font-family:"DM Sans",system-ui,sans-serif; }
+  .t { font:600 15px Poppins,system-ui,sans-serif; fill:#111827; } .h { font:600 13px Poppins,system-ui,sans-serif; fill:#111827; }
+  .s { font-size:12.5px; fill:#4b5563; }
+  .cap { font:700 11.5px "DM Sans",system-ui,sans-serif; letter-spacing:.1em; fill:#7a7a85; }
+  .b { font:700 12px "DM Sans",sans-serif; fill:#fff; }
+  footer { text-align:center; color:#8a8a93; font-size:12px; padding:0 0 24px; }
+</style></head><body>
+<header><img src="https://gwcdata.ai/images/logo.svg" onerror="this.onerror=null;this.src='../../whatsapp_chatbot_backend/app/admin/static/logo.svg'" alt="GWC DATA.AI">
+<div><h1>AI Chief of Staff · low-level system architecture</h1><p>From the WhatsApp client to Meta, our backend, the models and Microsoft 365, with the encryption on every hop</p></div><div class="legend"><span><i style="background:#047857"></i>End-to-end encrypted</span><span><i style="background:#15803d"></i>Encrypted in transit (TLS)</span><span><i style="background:#1d4ed8"></i>Signed (HMAC)</span><span><i style="background:#b45309"></i>Local only</span><span><i style="background:#7e22ce"></i>Masked</span></div></header>
+<main><svg viewBox="0 0 1860 3520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Low-level system architecture">
+<defs><marker id="m15803d" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#15803d"/></marker><marker id="m047857" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#047857"/></marker><marker id="m1d4ed8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1d4ed8"/></marker><marker id="mb45309" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b45309"/></marker><marker id="m475569" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker><marker id="m7e22ce" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#7e22ce"/></marker><marker id="m6b7280" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#6b7280"/></marker></defs>
+<text x="60" y="44" class="cap" text-anchor="start">HOW TO READ THIS</text>
+<rect x="60" y="56" width="154.6" height="19" rx="9.5" fill="#e6faf1" stroke="#047857" stroke-width="1"/>
+<text x="137.3" y="69.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857" letter-spacing=".04em">END-TO-END ENCRYPTED</text>
+<rect x="224.6" y="56" width="78.37" height="19" rx="9.5" fill="#ecfdf3" stroke="#15803d" stroke-width="1"/>
+<text x="263.78499999999997" y="69.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d" letter-spacing=".04em">ENCRYPTED</text>
+<rect x="312.97" y="56" width="57.580000000000005" height="19" rx="9.5" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1"/>
+<text x="341.76000000000005" y="69.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d4ed8" letter-spacing=".04em">SIGNED</text>
+<rect x="380.55000000000007" y="56" width="85.3" height="19" rx="9.5" fill="#fffbeb" stroke="#b45309" stroke-width="1"/>
+<text x="423.20000000000005" y="69.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309" letter-spacing=".04em">LOCAL ONLY</text>
+<rect x="475.8500000000001" y="56" width="85.3" height="19" rx="9.5" fill="#f1f5f9" stroke="#475569" stroke-width="1"/>
+<text x="518.5000000000001" y="69.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#475569" letter-spacing=".04em">IN PROCESS</text>
+<rect x="571.1500000000001" y="56" width="57.580000000000005" height="19" rx="9.5" fill="#f5ecfd" stroke="#7e22ce" stroke-width="1"/>
+<text x="599.94" y="69.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7e22ce" letter-spacing=".04em">MASKED</text>
+<rect x="638.7300000000001" y="56" width="64.51" height="19" rx="9.5" fill="#f9fafb" stroke="#6b7280" stroke-width="1"/>
+<text x="670.9850000000001" y="69.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#6b7280" letter-spacing=".04em">PLANNED</text>
+<text x="60" y="96" class="s" text-anchor="start" fill="#4b5563">Follow the numbered boxes from top to bottom. The coloured band between two boxes says how the data is protected on that hop.</text>
+<rect x="36" y="82" width="1788" height="323" rx="16" fill="#f6f6f8" stroke="#d9d9e0" stroke-width="1"/>
+<text x="1800" y="105" class="cap" text-anchor="end" fill="#6b6b78">OUTSIDE OUR SYSTEM · the employee and Meta</text>
+<rect x="36" y="502" width="1788" height="156" rx="16" fill="#f6f6f8" stroke="#d9d9e0" stroke-width="1"/>
+<text x="1800" y="525" class="cap" text-anchor="end" fill="#6b6b78">PUBLIC EDGE</text>
+<rect x="36" y="755" width="1788" height="709" rx="16" fill="#f7f1fc" stroke="#d9c3e8" stroke-width="1"/>
+<text x="1800" y="778" class="cap" text-anchor="end" fill="#6b6b78">OUR BACKEND · FastAPI · real personal data exists only here, until step 4 masks it</text>
+<rect x="36" y="1561" width="1788" height="345" rx="16" fill="#fff4ea" stroke="#fbc999" stroke-width="1"/>
+<text x="1800" y="1584" class="cap" text-anchor="end" fill="#6b6b78">MODEL ACCESS · only masked text crosses this line</text>
+<rect x="36" y="2003" width="1788" height="161" rx="16" fill="#f7f1fc" stroke="#d9c3e8" stroke-width="1"/>
+<text x="1800" y="2026" class="cap" text-anchor="end" fill="#6b6b78">OUR BACKEND · agent loop</text>
+<rect x="36" y="2278" width="1788" height="323" rx="16" fill="#eaf7f5" stroke="#a8dad4" stroke-width="1"/>
+<text x="1800" y="2301" class="cap" text-anchor="end" fill="#6b6b78">TOOLS · the employee&#x27;s own Microsoft 365</text>
+<rect x="36" y="2698" width="1788" height="161" rx="16" fill="#f7f1fc" stroke="#d9c3e8" stroke-width="1"/>
+<text x="1800" y="2721" class="cap" text-anchor="end" fill="#6b6b78">OUR BACKEND · reply</text>
+<rect x="36" y="2956" width="1788" height="139" rx="16" fill="#f6f6f8" stroke="#d9d9e0" stroke-width="1"/>
+<text x="1800" y="2979" class="cap" text-anchor="end" fill="#6b6b78">OUTSIDE OUR SYSTEM</text>
+<rect x="60" y="118" width="1740" height="87" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="130" x2="440" y2="193" stroke="#ececf1"/>
+<circle cx="86" cy="148" r="14" fill="#6b7280"/><text x="86" y="152.5" text-anchor="middle" class="b">0</text>
+<image x="114" y="130" width="34" height="34" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMjVEMzY2IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+V2hhdHNBcHA8L3RpdGxlPjxwYXRoIGQ9Ik0xNy40NzIgMTQuMzgyYy0uMjk3LS4xNDktMS43NTgtLjg2Ny0yLjAzLS45NjctLjI3My0uMDk5LS40NzEtLjE0OC0uNjcuMTUtLjE5Ny4yOTctLjc2Ny45NjYtLjk0IDEuMTY0LS4xNzMuMTk5LS4zNDcuMjIzLS42NDQuMDc1LS4yOTctLjE1LTEuMjU1LS40NjMtMi4zOS0xLjQ3NS0uODgzLS43ODgtMS40OC0xLjc2MS0xLjY1My0yLjA1OS0uMTczLS4yOTctLjAxOC0uNDU4LjEzLS42MDYuMTM0LS4xMzMuMjk4LS4zNDcuNDQ2LS41Mi4xNDktLjE3NC4xOTgtLjI5OC4yOTgtLjQ5Ny4wOTktLjE5OC4wNS0uMzcxLS4wMjUtLjUyLS4wNzUtLjE0OS0uNjY5LTEuNjEyLS45MTYtMi4yMDctLjI0Mi0uNTc5LS40ODctLjUtLjY2OS0uNTEtLjE3My0uMDA4LS4zNzEtLjAxLS41Ny0uMDEtLjE5OCAwLS41Mi4wNzQtLjc5Mi4zNzItLjI3Mi4yOTctMS4wNCAxLjAxNi0xLjA0IDIuNDc5IDAgMS40NjIgMS4wNjUgMi44NzUgMS4yMTMgMy4wNzQuMTQ5LjE5OCAyLjA5NiAzLjIgNS4wNzcgNC40ODcuNzA5LjMwNiAxLjI2Mi40ODkgMS42OTQuNjI1LjcxMi4yMjcgMS4zNi4xOTUgMS44NzEuMTE4LjU3MS0uMDg1IDEuNzU4LS43MTkgMi4wMDYtMS40MTMuMjQ4LS42OTQuMjQ4LTEuMjg5LjE3My0xLjQxMy0uMDc0LS4xMjQtLjI3Mi0uMTk4LS41Ny0uMzQ3bS01LjQyMSA3LjQwM2gtLjAwNGE5Ljg3IDkuODcgMCAwMS01LjAzMS0xLjM3OGwtLjM2MS0uMjE0LTMuNzQxLjk4Mi45OTgtMy42NDgtLjIzNS0uMzc0YTkuODYgOS44NiAwIDAxLTEuNTEtNS4yNmMuMDAxLTUuNDUgNC40MzYtOS44ODQgOS44ODgtOS44ODQgMi42NCAwIDUuMTIyIDEuMDMgNi45ODggMi44OThhOS44MjUgOS44MjUgMCAwMTIuODkzIDYuOTk0Yy0uMDAzIDUuNDUtNC40MzcgOS44ODQtOS44ODUgOS44ODRtOC40MTMtMTguMjk3QTExLjgxNSAxMS44MTUgMCAwMDEyLjA1IDBDNS40OTUgMCAuMTYgNS4zMzUuMTU3IDExLjg5MmMwIDIuMDk2LjU0NyA0LjE0MiAxLjU4OCA1Ljk0NUwuMDU3IDI0bDYuMzA1LTEuNjU0YTExLjg4MiAxMS44ODIgMCAwMDUuNjgzIDEuNDQ4aC4wMDVjNi41NTQgMCAxMS44OS01LjMzNSAxMS44OTMtMTEuODkzYTExLjgyMSAxMS44MjEgMCAwMC0zLjQ4LTguNDEzWiIvPjwvc3ZnPg=="/>
+<text x="162" y="146" class="t" text-anchor="start">Employee&#x27;s phone</text>
+<text x="162" y="168" class="s" text-anchor="start" fill="#8a8a93">WhatsApp app on any phone</text>
+<circle cx="463" cy="140" r="2.6" fill="#7030b1"/>
+<text x="474" y="144" class="s" text-anchor="start" font-size="12.5">The employee writes a request in WhatsApp: schedule a meeting, summarise unread mail, change a draft, tap Confirm.</text>
+<circle cx="463" cy="163" r="2.6" fill="#7030b1"/>
+<text x="474" y="167" class="s" text-anchor="start" font-size="12.5">Everything leaving the phone is end-to-end encrypted by WhatsApp (Signal protocol).</text>
+<path d="M250 207 L250 296" stroke="#047857" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m047857)"/>
+<rect x="284" y="220.0" width="1516" height="63" rx="10" fill="#e6faf1" stroke="#047857" stroke-width="1"/>
+<rect x="284" y="220.0" width="5" height="63" rx="2.5" fill="#047857"/>
+<g transform="translate(304 230.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#047857"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#047857" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="229.0" width="154.6" height="19" rx="9.5" fill="#ffffff" stroke="#047857" stroke-width="1"/>
+<text x="403.3" y="242.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857" letter-spacing=".04em">END-TO-END ENCRYPTED</text>
+<text x="490.6" y="243.0" class="h" text-anchor="start">Phone → Meta</text>
+<text x="306" y="264.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">Signal-protocol end-to-end encryption between the WhatsApp app and Meta. For a Business account Meta decrypts the message on its servers to hand it to us.</text>
+<rect x="60" y="298" width="1740" height="91" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="310" x2="440" y2="377" stroke="#ececf1"/>
+<circle cx="86" cy="328" r="14" fill="#6b7280"/><text x="86" y="332.5" text-anchor="middle" class="b">1</text>
+<image x="114" y="310" width="34" height="34" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDg2NkZGIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+TWV0YTwvdGl0bGU+PHBhdGggZD0iTTYuOTE1IDQuMDNjLTEuOTY4IDAtMy42ODMgMS4yOC00Ljg3MSAzLjExM0MuNzA0IDkuMjA4IDAgMTEuODgzIDAgMTQuNDQ5YzAgLjcwNi4wNyAxLjM2OS4yMSAxLjk3M2E2LjYyNCA2LjYyNCAwIDAgMCAuMjY1Ljg2IDUuMjk3IDUuMjk3IDAgMCAwIC4zNzEuNzYxYy42OTYgMS4xNTkgMS44MTggMS45MjcgMy41OTMgMS45MjcgMS40OTcgMCAyLjYzMy0uNjcxIDMuOTY1LTIuNDQ0Ljc2LTEuMDEyIDEuMTQ0LTEuNjI2IDIuNjYzLTQuMzJsLjc1Ni0xLjMzOS4xODYtLjMyNWMuMDYxLjEuMTIxLjE5Ni4xODMuM2wyLjE1MiAzLjU5NWMuNzI0IDEuMjEgMS42NjUgMi41NTYgMi40NyAzLjMxNCAxLjA0Ni45ODcgMS45OTIgMS4yMiAzLjA2IDEuMjIgMS4wNzUgMCAxLjg3Ni0uMzU1IDIuNDU1LS44NDNhMy43NDMgMy43NDMgMCAwIDAgLjgxLS45NzNjLjU0Mi0uOTM5Ljg2MS0yLjEyNy44NjEtMy43NDUgMC0yLjcyLS42ODEtNS4zNTctMi4wODQtNy40NS0xLjI4Mi0xLjkxMi0yLjk1Ny0yLjkzLTQuNzE2LTIuOTMtMS4wNDcgMC0yLjA4OC40NjctMy4wNTMgMS4zMDgtLjY1Mi41Ny0xLjI1NyAxLjI5LTEuODIgMi4wNS0uNjktLjg3NS0xLjMzNS0xLjU0Ny0xLjk1OC0yLjA1Ni0xLjE4Mi0uOTY2LTIuMzE1LTEuMzAzLTMuNDU0LTEuMzAzem0xMC4xNiAyLjA1M2MxLjE0NyAwIDIuMTg4Ljc1OCAyLjk5MiAxLjk5OSAxLjEzMiAxLjc0OCAxLjY0NyA0LjE5NSAxLjY0NyA2LjQgMCAxLjU0OC0uMzY4IDIuOS0xLjgzOSAyLjktLjU4IDAtMS4wMjctLjIzLTEuNjY0LTEuMDA0LS40OTYtLjYwMS0xLjM0My0xLjg3OC0yLjgzMi00LjM1OGwtLjYxNy0xLjAyOGE0NC45MDggNDQuOTA4IDAgMCAwLTEuMjU1LTEuOThjLjA3LS4xMDkuMTQxLS4yMjQuMjExLS4zMjcgMS4xMi0xLjY2NyAyLjExOC0yLjYwMiAzLjM1OC0yLjYwMnptLTEwLjIwMS41NTNjMS4yNjUgMCAyLjA1OC43OTEgMi42NzUgMS40NDYuMzA3LjMyNy43MzcuODcxIDEuMjM0IDEuNTc5bC0xLjAyIDEuNTY2Yy0uNzU3IDEuMTYzLTEuODgyIDMuMDE3LTIuODM3IDQuMzM4LTEuMTkxIDEuNjQ5LTEuODEgMS44MTctMi40ODYgMS44MTctLjUyNCAwLTEuMDM4LS4yMzctMS4zODMtLjc5NC0uMjYzLS40MjYtLjQ2NC0xLjEzLS40NjQtMi4wNDYgMC0yLjIyMS42My00LjUzNSAxLjY2LTYuMDg4LjQ1NC0uNjg3Ljk2NC0xLjIyNiAxLjUzMy0xLjUzM2EyLjI2NCAyLjI2NCAwIDAgMSAxLjA4OC0uMjg1eiIvPjwvc3ZnPg=="/>
+<text x="162" y="326" class="t" text-anchor="start">Meta WhatsApp Business Platform</text>
+<text x="162" y="348" class="s" text-anchor="start" fill="#8a8a93">Cloud API</text>
+<circle cx="463" cy="320" r="2.6" fill="#7030b1"/>
+<text x="474" y="324" class="s" text-anchor="start" font-size="12.5">Receives the message (for a Business account the end-to-end encryption ends at Meta) and forwards it to our webhook as JSON.</text>
+<circle cx="463" cy="343" r="2.6" fill="#7030b1"/>
+<text x="474" y="347" class="s" text-anchor="start" font-size="12.5">Webhook set-up: Meta calls GET /webhook/whatsapp with hub.challenge. We answer only if WHATSAPP_VERIFY_TOKEN matches (constant-time compare).</text>
+<circle cx="463" cy="366" r="2.6" fill="#7030b1"/>
+<text x="474" y="370" class="s" text-anchor="start" font-size="12.5">Our replies travel back through the same API with a Bearer access token.</text>
+<path d="M250 391 L250 536" stroke="#15803d" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m15803d)"/>
+<rect x="284" y="432.0" width="1516" height="63" rx="10" fill="#ecfdf3" stroke="#15803d" stroke-width="1"/>
+<rect x="284" y="432.0" width="5" height="63" rx="2.5" fill="#15803d"/>
+<g transform="translate(304 442.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#15803d"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#15803d" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="441.0" width="78.37" height="19" rx="9.5" fill="#ffffff" stroke="#15803d" stroke-width="1"/>
+<text x="365.185" y="454.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d" letter-spacing=".04em">ENCRYPTED</text>
+<text x="414.37" y="455.0" class="h" text-anchor="start">Meta → our webhook</text>
+<text x="306" y="476.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">HTTPS POST (TLS 1.2+). Header X-Hub-Signature-256 carries HMAC-SHA256(request body, WhatsApp App Secret): proof the call really comes from Meta.</text>
+<rect x="60" y="538" width="1740" height="104" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="550" x2="440" y2="630" stroke="#ececf1"/>
+<circle cx="86" cy="568" r="14" fill="#6b7280"/><text x="86" y="572.5" text-anchor="middle" class="b">2</text>
+<rect x="112" y="552" width="40" height="32" rx="8" fill="#0f766e"/>
+<text x="132" y="573" class="b" text-anchor="middle" font-size="13">TLS</text>
+<text x="162" y="566" class="t" text-anchor="start">Public HTTPS edge</text>
+<text x="162" y="588" class="s" text-anchor="start" fill="#8a8a93">ngrok (dev) · nginx or load balancer</text>
+<text x="162" y="605" class="s" text-anchor="start" fill="#8a8a93">(production)</text>
+<circle cx="463" cy="560" r="2.6" fill="#7030b1"/>
+<text x="474" y="564" class="s" text-anchor="start" font-size="12.5">Gives the backend a public https:// address that Meta can reach. The TLS certificate lives on the edge.</text>
+<circle cx="463" cy="583" r="2.6" fill="#7030b1"/>
+<text x="474" y="587" class="s" text-anchor="start" font-size="12.5">Forwards to 127.0.0.1:8000 only, so the backend is never exposed directly. The admin dashboard (/admin) uses the same address.</text>
+<circle cx="463" cy="606" r="2.6" fill="#7030b1"/>
+<text x="474" y="610" class="s" text-anchor="start" font-size="12.5">Production: own domain and certificate, rate limits and an IP allow-list for /admin (planned).</text>
+<path d="M250 644 L250 789" stroke="#15803d" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m15803d)"/>
+<rect x="284" y="685.0" width="1516" height="63" rx="10" fill="#ecfdf3" stroke="#15803d" stroke-width="1"/>
+<rect x="284" y="685.0" width="5" height="63" rx="2.5" fill="#15803d"/>
+<g transform="translate(304 695.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#15803d"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#15803d" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="694.0" width="78.37" height="19" rx="9.5" fill="#ffffff" stroke="#15803d" stroke-width="1"/>
+<text x="365.185" y="707.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d" letter-spacing=".04em">ENCRYPTED</text>
+<text x="414.37" y="708.0" class="h" text-anchor="start">Edge → backend</text>
+<text x="306" y="729.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">TLS ends at the edge. ngrok carries the request to this machine through its own encrypted tunnel, then plain HTTP on 127.0.0.1:8000. Production: nginx or a load balancer holds the certificate.</text>
+<rect x="60" y="791" width="1740" height="91" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="803" x2="440" y2="870" stroke="#ececf1"/>
+<circle cx="86" cy="821" r="14" fill="#7030b1"/><text x="86" y="825.5" text-anchor="middle" class="b">3</text>
+<image x="114" y="803" width="34" height="34" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDA5Njg4IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+RmFzdEFQSTwvdGl0bGU+PHBhdGggZD0iTTEyIC4wMzg3QzUuMzcyOS4wMzg0LjAwMDMgNS4zOTMxIDAgMTEuOTk4OGMtLjAwMSA2LjYwNjYgNS4zNzIgMTEuOTYyOCAxMiAxMS45NjI1IDYuNjI4LjAwMDMgMTIuMDAxLTUuMzU1OSAxMi0xMS45NjI1LS4wMDAzLTYuNjA1Ny01LjM3MjktMTEuOTYwNC0xMi0xMS45Nm0tLjgyOSA1LjQxNTNoNy41NWwtNy41ODA1IDUuMzI4NGg1LjE4MjhMNS4yNzkgMTguNTQzNnEyLjk0NjYtNi41NDQ0IDUuODkyLTEzLjA4OTYiLz48L3N2Zz4="/>
+<text x="162" y="819" class="t" text-anchor="start">Webhook receiver</text>
+<text x="162" y="841" class="s" text-anchor="start" fill="#8a8a93">FastAPI · POST /webhook/whatsapp</text>
+<circle cx="463" cy="813" r="2.6" fill="#7030b1"/>
+<text x="474" y="817" class="s" text-anchor="start" font-size="12.5">Reads the body with a size cap, then verifies X-Hub-Signature-256 = HMAC-SHA256(body, WhatsApp App Secret) in constant time. Wrong signature: 403, nothing is parsed.</text>
+<circle cx="463" cy="836" r="2.6" fill="#7030b1"/>
+<text x="474" y="840" class="s" text-anchor="start" font-size="12.5">Drops duplicate message ids (webhook_events), limits each sender to 10 messages a minute, replies 200 at once and answers in the background.</text>
+<circle cx="463" cy="859" r="2.6" fill="#7030b1"/>
+<text x="474" y="863" class="s" text-anchor="start" font-size="12.5">One message at a time per sender (lock). Only registered, active employees are served (employees table, matched by phone number).</text>
+<path d="M250 884 L250 973" stroke="#475569" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m475569)"/>
+<rect x="284" y="897.0" width="1516" height="63" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1"/>
+<rect x="284" y="897.0" width="5" height="63" rx="2.5" fill="#475569"/>
+<g transform="translate(304 907.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#475569"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#475569" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="906.0" width="85.3" height="19" rx="9.5" fill="#ffffff" stroke="#475569" stroke-width="1"/>
+<text x="368.65" y="919.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#475569" letter-spacing=".04em">IN PROCESS</text>
+<text x="421.3" y="920.0" class="h" text-anchor="start">Verified message → input protection</text>
+<text x="306" y="941.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">In process, no network hop. Only the text of a verified, de-duplicated message from a registered employee continues.</text>
+<rect x="60" y="975" width="1740" height="109" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="987" x2="440" y2="1072" stroke="#ececf1"/>
+<circle cx="86" cy="1005" r="14" fill="#7030b1"/><text x="86" y="1009.5" text-anchor="middle" class="b">4</text>
+<rect x="112" y="989" width="40" height="32" rx="8" fill="#7e22ce"/>
+<text x="132" y="1010" class="b" text-anchor="middle" font-size="13">PII</text>
+<text x="162" y="1003" class="t" text-anchor="start">Input protection</text>
+<text x="162" y="1025" class="s" text-anchor="start" fill="#8a8a93">mask · guardrails · Jev decision router</text>
+<circle cx="463" cy="997" r="2.6" fill="#7030b1"/>
+<text x="474" y="1001" class="s" text-anchor="start" font-size="12.5">PII vault (Presidio + spaCy): names, emails, phones, Indian PAN / Aadhaar / GSTIN / bank numbers, cards, IBAN, IPs, secrets and your confidential-terms list become placeholders such as &lt;EMAIL_1&gt;. The</text>
+<text x="474" y="1019" class="s" text-anchor="start" font-size="12.5">mapping lives only in memory for this request.</text>
+<circle cx="463" cy="1038" r="2.6" fill="#7030b1"/>
+<text x="474" y="1042" class="s" text-anchor="start" font-size="12.5">NeMo Guardrails: pattern rails on the raw text, plus NemoGuard models (content safety, topic control, jailbreak) on the masked text. Log or enforce mode.</text>
+<circle cx="463" cy="1061" r="2.6" fill="#7030b1"/>
+<text x="474" y="1065" class="s" text-anchor="start" font-size="12.5">Jev decision router (POST /v1/systemone, masked text only): scores injection, abuse, write-intent, scope and effort. Injection and off-topic messages are refused, simple messages go to the light model.</text>
+<path d="M250 1086 L250 1175" stroke="#7e22ce" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m7e22ce)"/>
+<rect x="284" y="1099.0" width="1516" height="63" rx="10" fill="#f5ecfd" stroke="#7e22ce" stroke-width="1"/>
+<rect x="284" y="1099.0" width="5" height="63" rx="2.5" fill="#7e22ce"/>
+<g transform="translate(304 1109.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#7e22ce"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#7e22ce" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="1108.0" width="57.580000000000005" height="19" rx="9.5" fill="#ffffff" stroke="#7e22ce" stroke-width="1"/>
+<text x="354.79" y="1121.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7e22ce" letter-spacing=".04em">MASKED</text>
+<text x="393.58" y="1122.0" class="h" text-anchor="start">Masked text → context</text>
+<text x="306" y="1143.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">In process. From here the message holds placeholders (&lt;PERSON_1&gt;, &lt;EMAIL_1&gt;). The real values stay in this request&#x27;s memory and are discarded after the reply.</text>
+<rect x="60" y="1177" width="1740" height="91" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="1189" x2="440" y2="1256" stroke="#ececf1"/>
+<circle cx="86" cy="1207" r="14" fill="#7030b1"/><text x="86" y="1211.5" text-anchor="middle" class="b">5</text>
+<image x="114" y="1189" width="34" height="34" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMUMzQzNDIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+TGFuZ0NoYWluPC90aXRsZT48cGF0aCBkPSJNMTMuNzk2IDBhNi45MyA2LjkzIDAgMCAwLTQuOTEgMi4wMTlMNS40NTEgNS40NTVsMy4yNzMgMy4yNyAzLjQzMi0zLjQzMmEyLjI4NCAyLjI4NCAwIDAgMSAzLjI3NyAwIDIuMjggMi4yOCAwIDAgMSAwIDMuMjc1TDEyIDEyLjAwMWwzLjI3MyAzLjI3MyAzLjQzMy0zLjQzNWMyLjY5Mi0yLjY5MiAyLjY5Mi03LjEyNyAwLTkuODJBNi45MiA2LjkyIDAgMCAwIDEzLjc5NiAwbS01LjA3IDguNzI4LTMuNDMzIDMuNDM0Yy0yLjY5MiAyLjY5My0yLjY5MiA3LjEyNiAwIDkuODE5QTYuOTIgNi45MiAwIDAgMCAxMC4yMDMgMjRhNi45MyA2LjkzIDAgMCAwIDQuOTExLTIuMDJsMy40MzItMy40MzItMy4yNzEtMy4yNzItMy40MzMgMy40MzNhMi4yODQgMi4yODQgMCAwIDEtMy4yNzcgMCAyLjI4IDIuMjggMCAwIDEgMC0zLjI3NkwxMiAxMnoiLz48L3N2Zz4="/>
+<text x="162" y="1205" class="t" text-anchor="start">Context and prompt</text>
+<text x="162" y="1227" class="s" text-anchor="start" fill="#8a8a93">LangGraph agent</text>
+<circle cx="463" cy="1199" r="2.6" fill="#7030b1"/>
+<text x="474" y="1203" class="s" text-anchor="start" font-size="12.5">CONFIRM, CANCEL and &quot;stop briefing&quot; are answered here with no model at all.</text>
+<circle cx="463" cy="1222" r="2.6" fill="#7030b1"/>
+<text x="474" y="1226" class="s" text-anchor="start" font-size="12.5">Loads the rolling summary and recent history (masked), the employee&#x27;s tool list from the MCP server (cached 10 minutes) and decrypts their Microsoft token (Fernet) in memory, only to call MCP.</text>
+<circle cx="463" cy="1245" r="2.6" fill="#7030b1"/>
+<text x="474" y="1249" class="s" text-anchor="start" font-size="12.5">Builds the prompt from skills, today&#x27;s date, summary and history. The oldest lines are dropped above 12,000 tokens; older chat is compacted into a 500-token summary past 4,000.</text>
+<path d="M250 1270 L250 1359" stroke="#475569" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m475569)"/>
+<rect x="284" y="1283.0" width="1516" height="63" rx="10" fill="#f1f5f9" stroke="#475569" stroke-width="1"/>
+<rect x="284" y="1283.0" width="5" height="63" rx="2.5" fill="#475569"/>
+<g transform="translate(304 1293.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#475569"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#475569" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="1292.0" width="85.3" height="19" rx="9.5" fill="#ffffff" stroke="#475569" stroke-width="1"/>
+<text x="368.65" y="1305.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#475569" letter-spacing=".04em">IN PROCESS</text>
+<text x="421.3" y="1306.0" class="h" text-anchor="start">Prompt → egress check</text>
+<text x="306" y="1327.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">In process. The prompt is the skills, today&#x27;s date, the masked summary and history, and the masked request.</text>
+<rect x="60" y="1361" width="1740" height="87" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="1373" x2="440" y2="1436" stroke="#ececf1"/>
+<circle cx="86" cy="1391" r="14" fill="#7030b1"/><text x="86" y="1395.5" text-anchor="middle" class="b">6</text>
+<rect x="112" y="1375" width="40" height="32" rx="8" fill="#f97316"/>
+<text x="132" y="1396" class="b" text-anchor="middle" font-size="15">!</text>
+<text x="162" y="1389" class="t" text-anchor="start">Egress check</text>
+<text x="162" y="1411" class="s" text-anchor="start" fill="#8a8a93">last gate before any model</text>
+<circle cx="463" cy="1383" r="2.6" fill="#7030b1"/>
+<text x="474" y="1387" class="s" text-anchor="start" font-size="12.5">Scans the finished prompt once more. Secrets and card numbers stop the call; any personal data the vault missed is replaced. Only the kinds and counts are logged, never the values.</text>
+<circle cx="463" cy="1406" r="2.6" fill="#7030b1"/>
+<text x="474" y="1410" class="s" text-anchor="start" font-size="12.5">Result: every prompt that leaves the backend holds placeholders, not real personal data.</text>
+<path d="M250 1450 L250 1595" stroke="#b45309" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#mb45309)"/>
+<rect x="284" y="1491.0" width="1516" height="63" rx="10" fill="#fffbeb" stroke="#b45309" stroke-width="1"/>
+<rect x="284" y="1491.0" width="5" height="63" rx="2.5" fill="#b45309"/>
+<g transform="translate(304 1501.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#b45309"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#b45309" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="1500.0" width="85.3" height="19" rx="9.5" fill="#ffffff" stroke="#b45309" stroke-width="1"/>
+<text x="368.65" y="1513.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#b45309" letter-spacing=".04em">LOCAL ONLY</text>
+<text x="421.3" y="1514.0" class="h" text-anchor="start">Backend → LiteLLM</text>
+<text x="306" y="1535.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">HTTP on localhost:4000 with the LiteLLM key (Authorization: Bearer). It never leaves the machine, and the prompt carries no raw personal data.</text>
+<rect x="60" y="1597" width="1740" height="109" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="1609" x2="440" y2="1694" stroke="#ececf1"/>
+<circle cx="86" cy="1627" r="14" fill="#43145e"/><text x="86" y="1631.5" text-anchor="middle" class="b">7</text>
+<rect x="112" y="1611" width="40" height="32" rx="8" fill="#7030b1"/>
+<text x="132" y="1632" class="b" text-anchor="middle" font-size="15">L</text>
+<text x="162" y="1625" class="t" text-anchor="start">LLM gateway · LiteLLM</text>
+<text x="162" y="1647" class="s" text-anchor="start" fill="#8a8a93">proxy on localhost:4000</text>
+<circle cx="463" cy="1619" r="2.6" fill="#7030b1"/>
+<text x="474" y="1623" class="s" text-anchor="start" font-size="12.5">One door for every model: usage-based routing, rate limits (Sonnet 100 and Haiku 200 requests a minute, 400k tokens a minute), 2 retries, a 30 s cool-down after 3 failures, and fallback Sonnet / Haiku</text>
+<text x="474" y="1641" class="s" text-anchor="start" font-size="12.5">to Domo.</text>
+<circle cx="463" cy="1660" r="2.6" fill="#7030b1"/>
+<text x="474" y="1664" class="s" text-anchor="start" font-size="12.5">5-minute response cache in memory and Prometheus metrics for the dashboard. No database: prompts are never stored. It also hosts the MCP gateway (/mcp).</text>
+<circle cx="463" cy="1683" r="2.6" fill="#7030b1"/>
+<text x="474" y="1687" class="s" text-anchor="start" font-size="12.5">If the proxy is down the backend calls Domo directly; that prompt passed the same egress check.</text>
+<path d="M250 1708 L250 1797" stroke="#15803d" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m15803d)"/>
+<rect x="284" y="1721.0" width="1516" height="63" rx="10" fill="#ecfdf3" stroke="#15803d" stroke-width="1"/>
+<rect x="284" y="1721.0" width="5" height="63" rx="2.5" fill="#15803d"/>
+<g transform="translate(304 1731.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#15803d"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#15803d" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="1730.0" width="78.37" height="19" rx="9.5" fill="#ffffff" stroke="#15803d" stroke-width="1"/>
+<text x="365.185" y="1743.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d" letter-spacing=".04em">ENCRYPTED</text>
+<text x="414.37" y="1744.0" class="h" text-anchor="start">LiteLLM → model providers</text>
+<text x="306" y="1765.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">HTTPS (TLS 1.2+) with each provider&#x27;s own API key. Anthropic first; Domo AI when Claude fails or is rate-limited. Masked text only.</text>
+<rect x="60" y="1799" width="1740" height="91" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="1811" x2="440" y2="1878" stroke="#ececf1"/>
+<circle cx="86" cy="1829" r="14" fill="#43145e"/><text x="86" y="1833.5" text-anchor="middle" class="b">8</text>
+<image x="114" y="1811" width="34" height="34" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjYzk2NDQyIiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+QW50aHJvcGljPC90aXRsZT48cGF0aCBkPSJNMTcuMzA0MSAzLjU0MWgtMy42NzE4bDYuNjk2IDE2LjkxOEgyNFptLTEwLjYwODIgMEwwIDIwLjQ1OWgzLjc0NDJsMS4zNjkzLTMuNTUyN2g3LjAwNTJsMS4zNjkzIDMuNTUyOGgzLjc0NDJMMTAuNTM2MyAzLjU0MDlabS0uMzcxMiAxMC4yMjMyIDIuMjkxNC01Ljk0NTYgMi4yOTE0IDUuOTQ1NloiLz48L3N2Zz4="/>
+<text x="162" y="1827" class="t" text-anchor="start">LLM models</text>
+<text x="162" y="1849" class="s" text-anchor="start" fill="#8a8a93">Claude Sonnet · Claude Haiku · Domo AI</text>
+<circle cx="463" cy="1821" r="2.6" fill="#7030b1"/>
+<text x="474" y="1825" class="s" text-anchor="start" font-size="12.5">Claude Sonnet 5.5 runs the agent loop, Claude Haiku writes summaries and answers simple messages, Domo AI is the fallback.</text>
+<circle cx="463" cy="1844" r="2.6" fill="#7030b1"/>
+<text x="474" y="1848" class="s" text-anchor="start" font-size="12.5">They only ever see masked text, never the real names, emails or numbers. Output is capped at 2,000 tokens a call.</text>
+<circle cx="463" cy="1867" r="2.6" fill="#7030b1"/>
+<text x="474" y="1871" class="s" text-anchor="start" font-size="12.5">The model answers with one JSON object: call a tool, or give the final answer.</text>
+<path d="M250 1892 L250 2037" stroke="#7e22ce" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m7e22ce)"/>
+<rect x="284" y="1933.0" width="1516" height="63" rx="10" fill="#f5ecfd" stroke="#7e22ce" stroke-width="1"/>
+<rect x="284" y="1933.0" width="5" height="63" rx="2.5" fill="#7e22ce"/>
+<g transform="translate(304 1943.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#7e22ce"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#7e22ce" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="1942.0" width="57.580000000000005" height="19" rx="9.5" fill="#ffffff" stroke="#7e22ce" stroke-width="1"/>
+<text x="354.79" y="1955.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7e22ce" letter-spacing=".04em">MASKED</text>
+<text x="393.58" y="1956.0" class="h" text-anchor="start">Model → tool runner</text>
+<text x="306" y="1977.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">The decision comes back as JSON (tool name and arguments, still with placeholders). The backend restores real values locally before anything runs.</text>
+<rect x="60" y="2039" width="1740" height="109" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="2051" x2="440" y2="2136" stroke="#ececf1"/>
+<circle cx="86" cy="2069" r="14" fill="#7030b1"/><text x="86" y="2073.5" text-anchor="middle" class="b">9</text>
+<rect x="112" y="2053" width="40" height="32" rx="8" fill="#7030b1"/>
+<text x="132" y="2074" class="b" text-anchor="middle" font-size="15">T</text>
+<text x="162" y="2067" class="t" text-anchor="start">Tool runner and drafts</text>
+<text x="162" y="2089" class="s" text-anchor="start" fill="#8a8a93">agent loop · at most 5 tool calls</text>
+<circle cx="463" cy="2061" r="2.6" fill="#7030b1"/>
+<text x="474" y="2065" class="s" text-anchor="start" font-size="12.5">Checks the tool against the allow-list, refuses invented ids, then restores real values from the vault locally (the model never sees them).</text>
+<circle cx="463" cy="2084" r="2.6" fill="#7030b1"/>
+<text x="474" y="2088" class="s" text-anchor="start" font-size="12.5">Anything that changes data (send email, create / update / cancel meeting, Teams message) is only saved as a draft in pending_actions, valid 10 minutes, and runs only after the employee taps CONFIRM.</text>
+<text x="474" y="2106" class="s" text-anchor="start" font-size="12.5">Before a meeting draft is saved the calendar is checked for clashes.</text>
+<circle cx="463" cy="2125" r="2.6" fill="#7030b1"/>
+<text x="474" y="2129" class="s" text-anchor="start" font-size="12.5">Tool results are screened as untrusted data (unguessable tag, pattern scan, Jev inspection), masked again and fed back to the model. The loop repeats up to 5 times.</text>
+<path d="M250 2150 L250 2312" stroke="#1d4ed8" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m1d4ed8)"/>
+<rect x="284" y="2191.0" width="1516" height="80" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1"/>
+<rect x="284" y="2191.0" width="5" height="80" rx="2.5" fill="#1d4ed8"/>
+<g transform="translate(304 2201.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#1d4ed8"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#1d4ed8" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="2200.0" width="57.580000000000005" height="19" rx="9.5" fill="#ffffff" stroke="#1d4ed8" stroke-width="1"/>
+<text x="354.79" y="2213.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1d4ed8" letter-spacing=".04em">SIGNED</text>
+<text x="393.58" y="2214.0" class="h" text-anchor="start">Backend → MCP server</text>
+<text x="306" y="2235.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">X-MCP-Claims (employee, tool, SHA-256 of the arguments, SHA-256 of the token, expiry 30 s, confirmed draft id) plus X-MCP-Signature = HMAC-SHA256 with the MCP shared secret. Authorization: Bearer = the employee&#x27;s own Microsoft</text>
+<text x="306" y="2252.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">token. Loopback connection.</text>
+<rect x="60" y="2314" width="1740" height="91" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="2326" x2="440" y2="2393" stroke="#ececf1"/>
+<circle cx="86" cy="2344" r="15" fill="#0f766e"/><text x="86" y="2348.5" text-anchor="middle" class="b">10</text>
+<rect x="112" y="2328" width="40" height="32" rx="8" fill="#2a9d8f"/>
+<text x="132" y="2349" class="b" text-anchor="middle" font-size="15">M</text>
+<text x="162" y="2342" class="t" text-anchor="start">MCP server</text>
+<text x="162" y="2364" class="s" text-anchor="start" fill="#8a8a93">localhost:8080/mcp · 16 tools</text>
+<circle cx="463" cy="2336" r="2.6" fill="#7030b1"/>
+<text x="474" y="2340" class="s" text-anchor="start" font-size="12.5">Accepts a call only if the signature is valid, younger than 30 seconds, and matches the tool, the arguments and the employee token it was made for.</text>
+<circle cx="463" cy="2359" r="2.6" fill="#7030b1"/>
+<text x="474" y="2363" class="s" text-anchor="start" font-size="12.5">Tools: Outlook mail (list, search, read, send), Calendar (list, get, create, update, cancel, invitee responses), Teams (list chats, unread chats, read, send). Write tools need a confirmed draft id.</text>
+<circle cx="463" cy="2382" r="2.6" fill="#7030b1"/>
+<text x="474" y="2386" class="s" text-anchor="start" font-size="12.5">Optional MCP gateway: the call passes through LiteLLM (/mcp) first, with the gateway key in x-litellm-api-key.</text>
+<path d="M250 2407 L250 2496" stroke="#15803d" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m15803d)"/>
+<rect x="284" y="2420.0" width="1516" height="63" rx="10" fill="#ecfdf3" stroke="#15803d" stroke-width="1"/>
+<rect x="284" y="2420.0" width="5" height="63" rx="2.5" fill="#15803d"/>
+<g transform="translate(304 2430.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#15803d"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#15803d" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="2429.0" width="78.37" height="19" rx="9.5" fill="#ffffff" stroke="#15803d" stroke-width="1"/>
+<text x="365.185" y="2442.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d" letter-spacing=".04em">ENCRYPTED</text>
+<text x="414.37" y="2443.0" class="h" text-anchor="start">MCP server → Microsoft Graph</text>
+<text x="306" y="2464.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">HTTPS (TLS 1.2+) with the employee&#x27;s delegated access token. Microsoft enforces the employee&#x27;s own permissions.</text>
+<rect x="60" y="2498" width="1740" height="87" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="2510" x2="440" y2="2573" stroke="#ececf1"/>
+<circle cx="86" cy="2528" r="15" fill="#0f766e"/><text x="86" y="2532.5" text-anchor="middle" class="b">11</text>
+<image x="114" y="2510" width="34" height="34" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDA3OEQ0IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+TWljcm9zb2Z0IE91dGxvb2s8L3RpdGxlPjxwYXRoIGQ9Ik03Ljg4IDEyLjA0cTAgLjQ1LS4xMS44Ny0uMS40MS0uMzMuNzQtLjIyLjMzLS41OC41Mi0uMzcuMi0uODcuMnQtLjg1LS4ycS0uMzUtLjIxLS41Ny0uNTUtLjIyLS4zMy0uMzMtLjc1LS4xLS40Mi0uMS0uODZ0LjEtLjg3cS4xLS40My4zNC0uNzYuMjItLjM0LjU5LS41NC4zNi0uMi44Ny0uMnQuODYuMnEuMzUuMjEuNTcuNTUuMjIuMzQuMzEuNzcuMS40My4xLjg4ek0yNCAxMnY5LjM4cTAgLjQ2LS4zMy44LS4zMy4zMi0uOC4zMkg3LjEzcS0uNDYgMC0uOC0uMzMtLjMyLS4zMy0uMzItLjhWMThIMXEtLjQxIDAtLjctLjMtLjMtLjI5LS4zLS43VjdxMC0uNDEuMy0uN1EuNTggNiAxIDZoNi41VjIuNTVxMC0uNDQuMy0uNzUuMy0uMy43NS0uM2gxMi45cS40NCAwIC43NS4zLjMuMy4zLjc1VjEwLjg1bDEuMjQuNzJoLjAxcS4xLjA3LjE4LjE4LjA3LjEyLjA3LjI1em0tNi04LjI1djNoM3YtM3ptMCA0LjV2M2gzdi0zem0wIDQuNXYxLjgzbDMuMDUtMS44M3ptLTUuMjUtOXYzaDMuNzV2LTN6bTAgNC41djNoMy43NXYtM3ptMCA0LjV2Mi4wM2wyLjQxIDEuNSAxLjM0LS44di0yLjczek05IDMuNzVWNmgybC4xMy4wMS4xMi4wNHYtMi4zek01Ljk4IDE1Ljk4cS45IDAgMS42LS4zLjctLjMyIDEuMTktLjg2LjQ4LS41NS43My0xLjI4LjI1LS43NC4yNS0xLjYxIDAtLjgzLS4yNS0xLjU1LS4yNC0uNzEtLjcxLTEuMjR0LTEuMTUtLjgzcS0uNjgtLjMtMS41NS0uMy0uOTIgMC0xLjY0LjMtLjcxLjMtMS4yLjg1LS41LjU0LS43NSAxLjMtLjI1Ljc0LS4yNSAxLjYzIDAgLjg1LjI2IDEuNTYuMjYuNzIuNzQgMS4yMy40OC41MiAxLjE3LjgxLjY5LjMgMS41Ni4zek03LjUgMjFoMTIuMzlMMTIgMTYuMDhWMTdxMCAuNDEtLjMuNy0uMjkuMy0uNy4zSDcuNXptMTUtLjEzdi03LjI0bC01LjkgMy41NFoiLz48L3N2Zz4="/>
+<text x="162" y="2526" class="t" text-anchor="start">Microsoft Graph</text>
+<text x="162" y="2548" class="s" text-anchor="start" fill="#8a8a93">Outlook · Calendar · Teams</text>
+<circle cx="463" cy="2520" r="2.6" fill="#7030b1"/>
+<text x="474" y="2524" class="s" text-anchor="start" font-size="12.5">Runs as the employee: delegated per-user permissions only (Mail.Read, Mail.Send, Calendars.ReadWrite, plus Chat.Read for Teams in a work tenant). Tenant-wide .All scopes stop the backend from starting.</text>
+<circle cx="463" cy="2543" r="2.6" fill="#7030b1"/>
+<text x="474" y="2547" class="s" text-anchor="start" font-size="12.5">The employee can only ever reach their own mail, calendar and chats.</text>
+<path d="M250 2587 L250 2732" stroke="#7e22ce" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m7e22ce)"/>
+<rect x="284" y="2628.0" width="1516" height="63" rx="10" fill="#f5ecfd" stroke="#7e22ce" stroke-width="1"/>
+<rect x="284" y="2628.0" width="5" height="63" rx="2.5" fill="#7e22ce"/>
+<g transform="translate(304 2638.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#7e22ce"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#7e22ce" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="2637.0" width="57.580000000000005" height="19" rx="9.5" fill="#ffffff" stroke="#7e22ce" stroke-width="1"/>
+<text x="354.79" y="2650.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#7e22ce" letter-spacing=".04em">MASKED</text>
+<text x="393.58" y="2651.0" class="h" text-anchor="start">Result → model → final answer</text>
+<text x="306" y="2672.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">The result returns the same way: screened, masked and handed to the model as untrusted data. The model&#x27;s final answer then moves on to output protection.</text>
+<rect x="60" y="2734" width="1740" height="109" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="2746" x2="440" y2="2831" stroke="#ececf1"/>
+<circle cx="86" cy="2764" r="15" fill="#7030b1"/><text x="86" y="2768.5" text-anchor="middle" class="b">12</text>
+<image x="114" y="2746" width="34" height="34" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMDA5Njg4IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+RmFzdEFQSTwvdGl0bGU+PHBhdGggZD0iTTEyIC4wMzg3QzUuMzcyOS4wMzg0LjAwMDMgNS4zOTMxIDAgMTEuOTk4OGMtLjAwMSA2LjYwNjYgNS4zNzIgMTEuOTYyOCAxMiAxMS45NjI1IDYuNjI4LjAwMDMgMTIuMDAxLTUuMzU1OSAxMi0xMS45NjI1LS4wMDAzLTYuNjA1Ny01LjM3MjktMTEuOTYwNC0xMi0xMS45Nm0tLjgyOSA1LjQxNTNoNy41NWwtNy41ODA1IDUuMzI4NGg1LjE4MjhMNS4yNzkgMTguNTQzNnEyLjk0NjYtNi41NDQ0IDUuODkyLTEzLjA4OTYiLz48L3N2Zz4="/>
+<text x="162" y="2762" class="t" text-anchor="start">Output protection and reply</text>
+<text x="162" y="2784" class="s" text-anchor="start" fill="#8a8a93">restore · check · save · send</text>
+<circle cx="463" cy="2756" r="2.6" fill="#7030b1"/>
+<text x="474" y="2760" class="s" text-anchor="start" font-size="12.5">Restores the real values from the vault, then checks the reply: a hidden canary word catches leaked instructions and NeMo output rails catch unsafe text. A blocked reply sends nothing else (no link, no</text>
+<text x="474" y="2778" class="s" text-anchor="start" font-size="12.5">buttons).</text>
+<circle cx="463" cy="2797" r="2.6" fill="#7030b1"/>
+<text x="474" y="2801" class="s" text-anchor="start" font-size="12.5">For a draft, our own saved text and the Confirm / Cancel buttons replace the model&#x27;s words, so what is shown is exactly what will run.</text>
+<circle cx="463" cy="2820" r="2.6" fill="#7030b1"/>
+<text x="474" y="2824" class="s" text-anchor="start" font-size="12.5">Saves the exchange and an audit event (history, events, mcp_events) in PostgreSQL, then sends the reply through the WhatsApp Cloud API.</text>
+<path d="M250 2845 L250 2990" stroke="#15803d" stroke-width="2.2" fill="none" stroke-linejoin="round" marker-end="url(#m15803d)"/>
+<rect x="284" y="2886.0" width="1516" height="63" rx="10" fill="#ecfdf3" stroke="#15803d" stroke-width="1"/>
+<rect x="284" y="2886.0" width="5" height="63" rx="2.5" fill="#15803d"/>
+<g transform="translate(304 2896.0)"><rect x="0" y="6" width="13" height="10" rx="2.2" fill="#15803d"/><path d="M3 6 V4.2 a3.5 3.5 0 0 1 7 0 V6" stroke="#15803d" stroke-width="1.8" fill="none"/></g>
+<rect x="326" y="2895.0" width="78.37" height="19" rx="9.5" fill="#ffffff" stroke="#15803d" stroke-width="1"/>
+<text x="365.185" y="2908.3" text-anchor="middle" font-size="10.5" font-weight="700" fill="#15803d" letter-spacing=".04em">ENCRYPTED</text>
+<text x="414.37" y="2909.0" class="h" text-anchor="start">Backend → Meta → phone</text>
+<text x="306" y="2930.0" class="s" text-anchor="start" fill="#111827" font-size="12.5">HTTPS POST (TLS 1.2+) to the WhatsApp Cloud API with Authorization: Bearer (WhatsApp access token); long replies are split. Meta delivers it end-to-end encrypted.</text>
+<rect x="60" y="2992" width="1740" height="87" rx="12" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<line x1="440" y1="3004" x2="440" y2="3067" stroke="#ececf1"/>
+<circle cx="86" cy="3022" r="15" fill="#6b7280"/><text x="86" y="3026.5" text-anchor="middle" class="b">13</text>
+<image x="114" y="3004" width="34" height="34" href="data:image/svg+xml;base64,PHN2ZyBmaWxsPSIjMjVEMzY2IiByb2xlPSJpbWciIHZpZXdCb3g9IjAgMCAyNCAyNCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48dGl0bGU+V2hhdHNBcHA8L3RpdGxlPjxwYXRoIGQ9Ik0xNy40NzIgMTQuMzgyYy0uMjk3LS4xNDktMS43NTgtLjg2Ny0yLjAzLS45NjctLjI3My0uMDk5LS40NzEtLjE0OC0uNjcuMTUtLjE5Ny4yOTctLjc2Ny45NjYtLjk0IDEuMTY0LS4xNzMuMTk5LS4zNDcuMjIzLS42NDQuMDc1LS4yOTctLjE1LTEuMjU1LS40NjMtMi4zOS0xLjQ3NS0uODgzLS43ODgtMS40OC0xLjc2MS0xLjY1My0yLjA1OS0uMTczLS4yOTctLjAxOC0uNDU4LjEzLS42MDYuMTM0LS4xMzMuMjk4LS4zNDcuNDQ2LS41Mi4xNDktLjE3NC4xOTgtLjI5OC4yOTgtLjQ5Ny4wOTktLjE5OC4wNS0uMzcxLS4wMjUtLjUyLS4wNzUtLjE0OS0uNjY5LTEuNjEyLS45MTYtMi4yMDctLjI0Mi0uNTc5LS40ODctLjUtLjY2OS0uNTEtLjE3My0uMDA4LS4zNzEtLjAxLS41Ny0uMDEtLjE5OCAwLS41Mi4wNzQtLjc5Mi4zNzItLjI3Mi4yOTctMS4wNCAxLjAxNi0xLjA0IDIuNDc5IDAgMS40NjIgMS4wNjUgMi44NzUgMS4yMTMgMy4wNzQuMTQ5LjE5OCAyLjA5NiAzLjIgNS4wNzcgNC40ODcuNzA5LjMwNiAxLjI2Mi40ODkgMS42OTQuNjI1LjcxMi4yMjcgMS4zNi4xOTUgMS44NzEuMTE4LjU3MS0uMDg1IDEuNzU4LS43MTkgMi4wMDYtMS40MTMuMjQ4LS42OTQuMjQ4LTEuMjg5LjE3My0xLjQxMy0uMDc0LS4xMjQtLjI3Mi0uMTk4LS41Ny0uMzQ3bS01LjQyMSA3LjQwM2gtLjAwNGE5Ljg3IDkuODcgMCAwMS01LjAzMS0xLjM3OGwtLjM2MS0uMjE0LTMuNzQxLjk4Mi45OTgtMy42NDgtLjIzNS0uMzc0YTkuODYgOS44NiAwIDAxLTEuNTEtNS4yNmMuMDAxLTUuNDUgNC40MzYtOS44ODQgOS44ODgtOS44ODQgMi42NCAwIDUuMTIyIDEuMDMgNi45ODggMi44OThhOS44MjUgOS44MjUgMCAwMTIuODkzIDYuOTk0Yy0uMDAzIDUuNDUtNC40MzcgOS44ODQtOS44ODUgOS44ODRtOC40MTMtMTguMjk3QTExLjgxNSAxMS44MTUgMCAwMDEyLjA1IDBDNS40OTUgMCAuMTYgNS4zMzUuMTU3IDExLjg5MmMwIDIuMDk2LjU0NyA0LjE0MiAxLjU4OCA1Ljk0NUwuMDU3IDI0bDYuMzA1LTEuNjU0YTExLjg4MiAxMS44ODIgMCAwMDUuNjgzIDEuNDQ4aC4wMDVjNi41NTQgMCAxMS44OS01LjMzNSAxMS44OTMtMTEuODkzYTExLjgyMSAxMS44MjEgMCAwMC0zLjQ4LTguNDEzWiIvPjwvc3ZnPg=="/>
+<text x="162" y="3020" class="t" text-anchor="start">Employee&#x27;s phone</text>
+<text x="162" y="3042" class="s" text-anchor="start" fill="#8a8a93">reply arrives</text>
+<circle cx="463" cy="3014" r="2.6" fill="#7030b1"/>
+<text x="474" y="3018" class="s" text-anchor="start" font-size="12.5">Reply and buttons arrive, encrypted again by WhatsApp. Tapping CONFIRM makes the backend run the saved draft as the employee (steps 9-11) and answer &quot;Done&quot;.</text>
+<text x="60" y="3135" class="cap" text-anchor="start">SUPPORTING PLANES</text>
+<rect x="60" y="3149" width="420" height="321" rx="14" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<path d="M60 3161 a12 12 0 0 1 12 -12 h396 a12 12 0 0 1 12 12 v2 h-420 z" fill="#7030b1"/>
+<text x="76" y="3183" class="t" text-anchor="start">Microsoft sign-in · OAuth 2.0 + PKCE</text>
+<circle cx="79" cy="3211" r="2.6" fill="#7030b1"/>
+<text x="90" y="3215" class="s" text-anchor="start" font-size="12.5">First Outlook or Teams request: the backend saves a one-</text>
+<text x="90" y="3233" class="s" text-anchor="start" font-size="12.5">time state and PKCE code verifier (oauth_states) and sends</text>
+<text x="90" y="3251" class="s" text-anchor="start" font-size="12.5">a single-use sign-in link in the chat.</text>
+<circle cx="79" cy="3270" r="2.6" fill="#7030b1"/>
+<text x="90" y="3274" class="s" text-anchor="start" font-size="12.5">The employee signs in at Microsoft Entra ID over HTTPS and</text>
+<text x="90" y="3292" class="s" text-anchor="start" font-size="12.5">is sent back to /auth/microsoft/callback with a code.</text>
+<circle cx="79" cy="3311" r="2.6" fill="#7030b1"/>
+<text x="90" y="3315" class="s" text-anchor="start" font-size="12.5">The backend swaps the code for tokens and encrypts them</text>
+<text x="90" y="3333" class="s" text-anchor="start" font-size="12.5">with Fernet (AES-128-CBC + HMAC-SHA256, key</text>
+<text x="90" y="3351" class="s" text-anchor="start" font-size="12.5">TOKEN_ENCRYPTION_KEY) before saving them in oauth_tokens.</text>
+<text x="90" y="3369" class="s" text-anchor="start" font-size="12.5">They are decrypted in memory only to call MCP.</text>
+<rect x="500" y="3149" width="420" height="321" rx="14" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<path d="M500 3161 a12 12 0 0 1 12 -12 h396 a12 12 0 0 1 12 12 v2 h-420 z" fill="#336791"/>
+<text x="516" y="3183" class="t" text-anchor="start">PostgreSQL · what is encrypted</text>
+<circle cx="519" cy="3211" r="2.6" fill="#336791"/>
+<text x="530" y="3215" class="s" text-anchor="start" font-size="12.5">localhost:5432 (asyncpg). Tables: employees,</text>
+<text x="530" y="3233" class="s" text-anchor="start" font-size="12.5">message_history, chat_summary, oauth_tokens, oauth_states,</text>
+<text x="530" y="3251" class="s" text-anchor="start" font-size="12.5">pending_actions, events, mcp_events, webhook_events,</text>
+<text x="530" y="3269" class="s" text-anchor="start" font-size="12.5">health_checks, http_stats, gateway_samples,</text>
+<text x="530" y="3287" class="s" text-anchor="start" font-size="12.5">briefing_state.</text>
+<circle cx="519" cy="3306" r="2.6" fill="#336791"/>
+<text x="530" y="3310" class="s" text-anchor="start" font-size="12.5">Encrypted today: Microsoft tokens (Fernet). Plain text</text>
+<text x="530" y="3328" class="s" text-anchor="start" font-size="12.5">today: message text, summaries and audit events.</text>
+<circle cx="519" cy="3347" r="2.6" fill="#336791"/>
+<text x="530" y="3351" class="s" text-anchor="start" font-size="12.5">Planned: field-level encryption and retention for history</text>
+<text x="530" y="3369" class="s" text-anchor="start" font-size="12.5">and audit arguments (decisions pending), sslmode=require</text>
+<text x="530" y="3387" class="s" text-anchor="start" font-size="12.5">when the database is remote, disk encryption on the</text>
+<text x="530" y="3405" class="s" text-anchor="start" font-size="12.5">volume.</text>
+<rect x="940" y="3149" width="420" height="321" rx="14" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<path d="M940 3161 a12 12 0 0 1 12 -12 h396 a12 12 0 0 1 12 12 v2 h-420 z" fill="#f97316"/>
+<text x="956" y="3183" class="t" text-anchor="start">Admin and monitoring plane</text>
+<circle cx="959" cy="3211" r="2.6" fill="#f97316"/>
+<text x="970" y="3215" class="s" text-anchor="start" font-size="12.5">Admin browser → the HTTPS edge → /admin on the same</text>
+<text x="970" y="3233" class="s" text-anchor="start" font-size="12.5">backend. Off until ADMIN_PASSWORD is set.</text>
+<circle cx="959" cy="3252" r="2.6" fill="#f97316"/>
+<text x="970" y="3256" class="s" text-anchor="start" font-size="12.5">Sign-in cookie is HMAC-signed (HttpOnly, SameSite=Strict,</text>
+<text x="970" y="3274" class="s" text-anchor="start" font-size="12.5">8 hours). Every change needs an X-Requested-With header.</text>
+<text x="970" y="3292" class="s" text-anchor="start" font-size="12.5">CSP and frame-blocking headers. 10 sign-in tries per 15</text>
+<text x="970" y="3310" class="s" text-anchor="start" font-size="12.5">minutes per address.</text>
+<circle cx="959" cy="3329" r="2.6" fill="#f97316"/>
+<text x="970" y="3333" class="s" text-anchor="start" font-size="12.5">Background loops: health probes every 60 s, request</text>
+<text x="970" y="3351" class="s" text-anchor="start" font-size="12.5">counters, LiteLLM counter snapshots and the optional 08:30</text>
+<text x="970" y="3369" class="s" text-anchor="start" font-size="12.5">daily briefing.</text>
+<rect x="1380" y="3149" width="420" height="321" rx="14" fill="#ffffff" stroke="#e1e1e8" stroke-width="1"/>
+<path d="M1380 3161 a12 12 0 0 1 12 -12 h396 a12 12 0 0 1 12 12 v2 h-420 z" fill="#475569"/>
+<text x="1396" y="3183" class="t" text-anchor="start">Keys and secrets · all in .env, never in git</text>
+<circle cx="1399" cy="3211" r="2.6" fill="#475569"/>
+<text x="1410" y="3215" class="s" text-anchor="start" font-size="12.5">WHATSAPP_APP_SECRET signs incoming webhooks ·</text>
+<text x="1410" y="3233" class="s" text-anchor="start" font-size="12.5">WHATSAPP_ACCESS_TOKEN sends replies.</text>
+<circle cx="1399" cy="3252" r="2.6" fill="#475569"/>
+<text x="1410" y="3256" class="s" text-anchor="start" font-size="12.5">LITELLM_API_KEY: backend → proxy · Anthropic and Domo</text>
+<text x="1410" y="3274" class="s" text-anchor="start" font-size="12.5">keys: proxy → models.</text>
+<circle cx="1399" cy="3293" r="2.6" fill="#475569"/>
+<text x="1410" y="3297" class="s" text-anchor="start" font-size="12.5">MCP_SHARED_SECRET: backend → MCP signature ·</text>
+<text x="1410" y="3315" class="s" text-anchor="start" font-size="12.5">TOKEN_ENCRYPTION_KEY: Fernet and the admin cookie ·</text>
+<text x="1410" y="3333" class="s" text-anchor="start" font-size="12.5">ADMIN_PASSWORD.</text>
+<circle cx="1399" cy="3352" r="2.6" fill="#475569"/>
+<text x="1410" y="3356" class="s" text-anchor="start" font-size="12.5">Planned: keep them in a secrets vault and rotate them on a</text>
+<text x="1410" y="3374" class="s" text-anchor="start" font-size="12.5">schedule.</text>
+</svg></main>
+<footer>Vector diagram: zoom in with Ctrl + mouse wheel. Generated from the code in this repository.</footer>
+</body></html>

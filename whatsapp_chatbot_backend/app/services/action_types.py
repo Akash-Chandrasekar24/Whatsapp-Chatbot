@@ -63,6 +63,46 @@ def _valid_for() -> str:
 
 
 # ---------- Calendar event ----------
+async def _conflicts(token: str, start: datetime, end: datetime, ignore_id: str | None = None) -> list[dict[str, str]] | None:
+    """The employee's meetings that overlap start-end (None = the calendar could not be checked).
+    A failed check never blocks the draft: the preview says the check did not happen."""
+    arguments = {"start_date": start.strftime("%Y-%m-%d"), "end_date": end.strftime("%Y-%m-%d"), "limit": 50}
+    try:
+        text = await mcp_client.call_tool(settings.microsoft_mcp_url, token, "list_events", arguments)
+        data = json.loads(text) if text.strip() else []  # a day with no meetings comes back empty
+    except (McpError, ValueError):
+        return None
+    found = []
+    for event in data.get("result", []) if isinstance(data, dict) else data:
+        if event.get("all_day") or event.get("id") == ignore_id:
+            continue
+        try:
+            begins = datetime.strptime(event["start"][:16], "%Y-%m-%d %H:%M")
+            ends = datetime.strptime(event["end"][:16], "%Y-%m-%d %H:%M")
+        except (KeyError, ValueError, TypeError):
+            continue
+        if begins < end and ends > start:
+            found.append({"subject": event.get("subject") or "(no title)", "start": event["start"][11:16], "end": event["end"][11:16]})
+    return found
+
+
+def _clash_lines(extra: dict[str, Any]) -> list[str]:
+    if "conflicts" not in extra:
+        return []
+    conflicts = extra["conflicts"]
+    if conflicts is None:
+        return ["(I could not check your calendar for clashes.)"]
+    if not conflicts:
+        return ["Your calendar is free at that time."]
+    lines = ["WARNING: you already have a meeting at that time:"]
+    lines += [f"- {c['subject']} ({c['start']} - {c['end']})" for c in conflicts]
+    return lines + ["Confirm to book it anyway, or Cancel and pick another time."]
+
+
+async def _event_create_enrich(draft: CalendarEventDraft, token: str) -> dict[str, Any]:
+    return {"conflicts": await _conflicts(token, draft.start, draft.end)}
+
+
 def _event_preview(draft: CalendarEventDraft, extra: dict[str, Any]) -> str:
     lines = [
         "Please review this event:",
@@ -76,6 +116,7 @@ def _event_preview(draft: CalendarEventDraft, extra: dict[str, Any]) -> str:
         lines.append(f"Invitations will be sent to: {_who(draft.attendees, extra)}")
     else:
         lines.append("Attendees: none (only on your calendar)")
+    lines += _clash_lines(extra)
     lines.append(_valid_for())
     return "\n".join(lines)
 
@@ -103,6 +144,13 @@ async def _event_enrich(draft: Any, token: str) -> dict[str, Any]:
     return {"current": {key: event.get(key) for key in keys}}
 
 
+async def _event_update_enrich(draft: CalendarEventUpdateDraft, token: str) -> dict[str, Any]:
+    extra = await _event_enrich(draft, token)
+    if draft.start and draft.end:  # moved: is the new time free? (the meeting itself does not count)
+        extra["conflicts"] = await _conflicts(token, draft.start, draft.end, ignore_id=draft.event_id)
+    return extra
+
+
 def _range(current: dict[str, Any]) -> str:
     return f"{current.get('start', '?')} - {str(current.get('end', '?')).split(' ', 1)[-1]}"
 
@@ -124,6 +172,7 @@ def _event_update_preview(draft: CalendarEventUpdateDraft, extra: dict[str, Any]
         lines.append(f"Location: {current.get('location') or 'none'} -> {draft.location or 'none'}")
     if draft.add_attendees:
         lines.append(f"Adding: {_who(draft.add_attendees, extra)}")
+    lines += _clash_lines(extra)
     lines += [_notice(current, len(draft.add_attendees), "an update"), _valid_for()]
     return "\n".join(lines)
 
@@ -200,6 +249,7 @@ ACTIONS: dict[str, ActionType] = {
             preview=_event_preview,
             done=_event_done,
             failed="create the event",
+            enrich=_event_create_enrich,
         ),
         ActionType(
             key="calendar_event_update",
@@ -210,7 +260,7 @@ ACTIONS: dict[str, ActionType] = {
             preview=_event_update_preview,
             done=_event_update_done,
             failed="update the meeting",
-            enrich=_event_enrich,
+            enrich=_event_update_enrich,
         ),
         ActionType(
             key="calendar_event_cancel",

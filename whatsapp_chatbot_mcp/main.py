@@ -11,6 +11,7 @@ from server.get_chat import get_chat
 from server.list_chats import list_chats
 from server.list_events import list_events
 from server.list_recent_emails import list_recent_emails
+from server.list_unread_chats import list_unread_chats
 from server.list_unread_emails import list_unread_emails
 from server.read_chat_messages import read_chat_messages
 from server.read_email import read_email
@@ -45,6 +46,7 @@ mcp.tool(cancel_event, annotations={"read_only_hint": False, "destructive_hint":
 
 # Teams chats (work or school accounts only)
 mcp.tool(list_chats, annotations=READ_ONLY)
+mcp.tool(list_unread_chats, annotations=READ_ONLY)  # used by the daily briefing
 mcp.tool(get_chat, annotations=READ_ONLY)
 mcp.tool(read_chat_messages, annotations=READ_ONLY)
 mcp.tool(send_chat_message, annotations=WRITES)

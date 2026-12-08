@@ -9,6 +9,8 @@ from server.localtime import TIMEZONE, to_local
 MAX_DAYS = 31
 EVENT_FIELDS = "id,subject,start,end,isAllDay,isCancelled,isOrganizer,location,organizer,attendees"
 MAX_ATTENDEES = 10
+# Graph's answer of an invitee -> plain words ("none" and "notResponded" both mean they have not answered yet)
+RESPONSES = {"accepted": "accepted", "declined": "declined", "tentativelyAccepted": "tentative", "organizer": "organizer"}
 
 
 def _bounds(start_date: str, end_date: str | None) -> tuple[datetime, datetime]:
@@ -45,6 +47,13 @@ def _format_event(event: dict[str, Any]) -> dict[str, Any]:
         (a.get("emailAddress") or {}).get("name") or (a.get("emailAddress") or {}).get("address", "")
         for a in event.get("attendees") or []
     ]
+    responses = [
+        {
+            "name": (a.get("emailAddress") or {}).get("name") or (a.get("emailAddress") or {}).get("address", ""),
+            "response": RESPONSES.get((a.get("status") or {}).get("response"), "no response"),
+        }
+        for a in event.get("attendees") or []
+    ]
     return {
         "id": event.get("id"),
         "subject": event.get("subject") or "(no title)",
@@ -54,6 +63,7 @@ def _format_event(event: dict[str, Any]) -> dict[str, Any]:
         "organizer": ((event.get("organizer") or {}).get("emailAddress") or {}).get("name", ""),
         "attendees": attendees[:MAX_ATTENDEES],
         "attendee_count": len(attendees),
+        "attendee_responses": responses[:MAX_ATTENDEES],  # who accepted, declined or has not answered the invitation
     }
 
 

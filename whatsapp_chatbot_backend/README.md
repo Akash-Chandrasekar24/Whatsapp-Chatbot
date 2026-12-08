@@ -39,6 +39,14 @@ litellm/                   the LiteLLM proxy: config, Domo adapter, start_litell
 models; Domo is the fallback; optional MCP gateway). Set `LITELLM_BASE_URL=http://localhost:4000/v1` and
 `LITELLM_API_KEY` in `.env` to use it. `start_litellm.bat check` only shows which settings were found.
 
+## Daily briefing
+
+Set `BRIEFING_ENABLED=true` and each connected employee gets one WhatsApp message a day at `BRIEFING_TIME` (08:30, weekdays):
+today's meetings and, when Teams is set up (`Chat.Read`), their unread Teams chats. An employee turns it off with
+"stop briefing" and back on with "start briefing". WhatsApp allows free text only within 24 hours of the employee's last
+message, so for reliable delivery create an approved template with two variables and set `BRIEFING_TEMPLATE_NAME`.
+Sent and failed briefings show in the dashboard's Activity log (`briefing_sent`, `briefing_failed`).
+
 ## Admin dashboard
 
 Open `http://localhost:8000/admin`. It is **off** (404) until `ADMIN_PASSWORD` is set in `.env` (12+ characters in

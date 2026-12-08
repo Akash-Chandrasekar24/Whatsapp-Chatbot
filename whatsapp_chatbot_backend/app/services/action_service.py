@@ -35,6 +35,20 @@ def classify_reply(text: str) -> str | None:
     return None
 
 
+async def has_pending(db: AsyncSession, employee_id: int) -> bool:
+    """True while this employee has a draft waiting for CONFIRM / CANCEL (so "make it shorter" is about that draft)."""
+    found = await db.scalar(
+        select(PendingAction.id)
+        .where(
+            PendingAction.employee_id == employee_id,
+            PendingAction.status == "pending",
+            PendingAction.expires_at > func.now(),
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def propose(
     db: AsyncSession, employee_id: int, spec: ActionType, arguments: dict[str, Any]
 ) -> tuple[str, int]:

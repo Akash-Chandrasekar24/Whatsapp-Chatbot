@@ -132,6 +132,16 @@ class Settings(BaseSettings):
     # Last check on the finished prompt before it leaves for the model: off, log (only report), or enforce.
     egress_check: Literal["off", "log", "enforce"] = "enforce"
 
+    # Daily morning briefing over WhatsApp: today's meetings and unread Teams chats. Off until you turn it on.
+    briefing_enabled: bool = False
+    briefing_time: str = Field(default="08:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")  # local time (TIMEZONE), HH:MM
+    briefing_window_hours: int = Field(default=3, gt=0)  # a late start still sends, but not after this many hours
+    briefing_weekdays_only: bool = True
+    # WhatsApp only lets a business send free text to someone who wrote in the last 24 hours. For a briefing that
+    # arrives first thing, create an approved template (2 variables: {{1}} first name, {{2}} the summary) and name it here.
+    briefing_template_name: str | None = None
+    briefing_template_language: str = "en"
+
     # Agent tuning (token counts are estimates: characters / 4)
     agent_recent_messages: int = Field(default=10, gt=0)
     agent_compaction_trigger_tokens: int = Field(default=4000, gt=0)

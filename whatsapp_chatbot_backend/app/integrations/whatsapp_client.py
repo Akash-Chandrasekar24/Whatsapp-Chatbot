@@ -33,6 +33,15 @@ class WhatsAppClient:
             payload = {"messaging_product": "whatsapp", "to": to, "type": "text", "text": {"body": text[start : start + MAX_TEXT_LENGTH]}}
             await self._post(payload)
 
+    async def send_template(self, to: str, name: str, language: str, params: list[str]) -> None:
+        """Send an approved message template (the only kind of message WhatsApp allows outside the 24-hour window)."""
+        body = [{"type": "text", "text": p} for p in params]
+        payload = {
+            "messaging_product": "whatsapp", "to": to, "type": "template",
+            "template": {"name": name, "language": {"code": language}, "components": [{"type": "body", "parameters": body}]},
+        }
+        await self._post(payload)
+
     async def send_buttons(self, to: str, body: str, buttons: list[tuple[str, str]]) -> None:
         """A message with tap buttons, each (id, title). WhatsApp: at most 3 buttons, title up to 20
         characters, body up to 1024 characters. The id comes back when the employee taps the button."""

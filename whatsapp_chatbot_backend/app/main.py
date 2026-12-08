@@ -17,7 +17,7 @@ from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.startup_checks import assert_safe_config
 from app.db.session import check_database_connection, engine
-from app.services import mcp_audit_service, monitor_service
+from app.services import briefing_service, mcp_audit_service, monitor_service
 
 setup_logging(settings.log_level)
 logger = logging.getLogger(__name__)
@@ -32,6 +32,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.runtime = await AgentRuntime.create()
     purge_task = asyncio.create_task(mcp_audit_service.purge_loop())  # drops MCP audit rows past retention
     monitor_task = asyncio.create_task(monitor_service.monitor_loop())  # health probes + request counters
+    await briefing_service.ensure_table()
+    briefing_task = asyncio.create_task(briefing_service.briefing_loop(app.state.runtime)) if settings.briefing_enabled else None
     if settings.admin_password is None:
         logger.info("Admin dashboard is off (set ADMIN_PASSWORD to turn it on at /admin)")
 
@@ -39,6 +41,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     purge_task.cancel()
     monitor_task.cancel()
+    if briefing_task:
+        briefing_task.cancel()
     await monitor_service.flush_stats()
     await app.state.runtime.close()
     await engine.dispose()

@@ -1,3 +1,4 @@
+from app.models.briefing import BriefingState
 from app.models.chat_summary import ChatSummary
 from app.models.employee import Employee
 from app.models.event import Event
@@ -10,6 +11,7 @@ from app.models.pending_action import PendingAction
 from app.models.webhook_event import WebhookEvent
 
 __all__ = [
+    "BriefingState",
     "ChatSummary",
     "Employee",
     "Event",

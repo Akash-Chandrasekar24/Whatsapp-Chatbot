@@ -34,7 +34,7 @@ from app.core.progress import on_activity
 from app.core.tokens import estimate_tokens, truncate_to_tokens
 from app.integrations import mcp_client
 from app.schemas.agent import ModelDecision
-from app.services import action_service, employee_service, event_service, message_service, oauth_service
+from app.services import action_service, briefing_service, employee_service, event_service, message_service, oauth_service
 from app.services.action_types import ACTIONS, ActionType
 
 if TYPE_CHECKING:
@@ -79,17 +79,18 @@ async def input_guardrails(state: AgentState, config: RunnableConfig) -> dict[st
     started = time.perf_counter()
     rail = await runtime.rails.check_input(state["user_message"], masked)
     timings = {"rails_in": _ms(started)}
-    if rail is None and _is_confirm_reply(state):
-        # CONFIRM / CANCEL (typed, or a button tap) answers a saved draft. It is not a question, so the router must
-        # not judge its scope: it would refuse "confirm" as off-topic.
+    if rail is None and (_is_confirm_reply(state) or briefing_service.command(state["user_message"])):
+        # CONFIRM / CANCEL (typed, or a button tap) answers a saved draft, and "stop briefing" is a setting. They are not
+        # questions, so the router must not judge their scope: it would refuse them as off-topic.
         return {"blocked": False, "masked_message": masked, "route_tier": "agent", "timings": timings}
     if rail is None:
         started = time.perf_counter()
         route = await runtime.router.route(masked)
         timings["router"] = _ms(started)
-        if await _answers_a_question(db, employee_id):
-            # "Priya", "3pm", "no": the router sees one message with no context, so an answer to the assistant's own
-            # question looks off-topic. Such a reply is never refused for scope and always gets the full model.
+        if await _answers_a_question(db, employee_id) or await action_service.has_pending(db, employee_id):
+            # "Priya", "3pm", "no", or "make the body shorter" (a draft is waiting): the router sees one message with
+            # no context, so a reply to the assistant looks off-topic. Such a reply is never refused for scope and
+            # always gets the full model.
             route.tier = "agent"
             if route.block_reason == "off_scope":
                 route.block_reason = None
@@ -130,6 +131,9 @@ def _is_confirm_reply(state: AgentState) -> bool:
 async def check_pending(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
     """If the employee replies CONFIRM or CANCEL to a saved draft, handle it here, without the model."""
     db, _ = _deps(config)
+    if switch := briefing_service.command(state["user_message"]):  # "stop briefing" / "start briefing"
+        message = await briefing_service.set_opted_out(db, state["employee_id"], switch == "stop")
+        return {"pending_handled": True, "answer": message, "history_answer": message}
     decision = action_service.classify_reply(state["user_message"])
     message = None
     if decision:
