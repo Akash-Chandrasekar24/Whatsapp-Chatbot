@@ -2,7 +2,7 @@
 
 Live details come from the proxy's own endpoints (model list, routing settings, Prometheus counters, MCP servers).
 The proxy keeps its counters in memory and resets them on a restart, so the monitor also saves a snapshot of the
-counters into PostgreSQL every cycle; the dashboard turns those snapshots into history (requests, failures, fallbacks,
+counters into the database every cycle; the dashboard turns those snapshots into history (requests, failures, fallbacks,
 tokens and latency per model over time). No prompt or answer text is ever read: the proxy does not keep any.
 """
 

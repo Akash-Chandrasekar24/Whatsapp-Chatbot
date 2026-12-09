@@ -55,7 +55,7 @@ production); `ADMIN_USERNAME` defaults to `admin`.
 | Page | What it shows or does |
 |---|---|
 | Overview | overall health, uptime 24 h / 7 d, downtime, messages, success rate, response time, webhook calls, active users, tokens |
-| Health & uptime | every component (app, PostgreSQL, MCP, LiteLLM, Jev, Domo, WhatsApp API): status, uptime, downtime, an up/down timeline, incidents |
+| Health & uptime | every component (app, Neon database, MCP, LiteLLM, Jev, Domo, WhatsApp API): status, uptime, downtime, an up/down timeline, incidents |
 | LLM gateway | LiteLLM: models, limits, state, routing/retry/fallback settings, requests, failures and why, fallbacks, latency, tokens, estimated Claude cost, cache, MCP gateway and tool calls, and a "test every model" button (snapshots of the proxy's counters are kept in `gateway_samples`) |
 | Traffic | webhook calls and agent messages over time, answer time, per-route counts, failures by type |
 | Employees | search, add, edit, activate or deactivate, remove, CSV import (preview first), CSV export |

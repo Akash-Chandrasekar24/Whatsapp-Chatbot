@@ -1,9 +1,10 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, Text, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.db.types import EncryptedText
 
 
 class ChatSummary(Base):
@@ -19,7 +20,7 @@ class ChatSummary(Base):
     employee_id: Mapped[int] = mapped_column(
         ForeignKey("employees.employee_id", ondelete="CASCADE"), unique=True
     )
-    summary_text: Mapped[str] = mapped_column(Text)
+    summary_text: Mapped[str] = mapped_column(EncryptedText)  # stored encrypted (Fernet)
     # The newest message already included in the summary.
     last_message_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("message_history.id", ondelete="SET NULL")

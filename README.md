@@ -7,7 +7,7 @@ after the employee replies CONFIRM.
 ## Repository layout
 
 ```
-whatsapp_chatbot_backend/   FastAPI service: WhatsApp webhook, LangGraph agent, guardrails, PostgreSQL
+whatsapp_chatbot_backend/   FastAPI service: WhatsApp webhook, LangGraph agent, guardrails, Neon Postgres
   app/                      the application code (see its README)
   litellm/                  LiteLLM proxy: model gateway, Domo adapter, optional MCP gateway
 whatsapp_chatbot_mcp/       FastMCP server: the Outlook, Calendar and Teams tools (Microsoft Graph)
@@ -25,12 +25,12 @@ Employee -> WhatsApp Cloud API -> backend /webhook/whatsapp
                                     |-- model calls -> LiteLLM proxy (:4000) -> Domo (Claude optional)
                                     |-- tool calls  -> MCP server (:8080), signed -> Microsoft Graph
                                     v
-                                 PostgreSQL (history, drafts, audit; tokens encrypted with Fernet)
+                                 Neon Postgres (history, drafts, audit; tokens encrypted with Fernet)
 ```
 
 ## Run it locally
 
-You need Python 3.13, [uv](https://docs.astral.sh/uv/), PostgreSQL, and a Microsoft app registration.
+You need Python 3.13, [uv](https://docs.astral.sh/uv/), a Neon Postgres database, and a Microsoft app registration.
 
 1. **Backend settings**: `cd whatsapp_chatbot_backend`, copy `.env.example` to `.env`, fill it in.
 2. **Database**: `uv run python -m app.db.init_db` (creates the tables).

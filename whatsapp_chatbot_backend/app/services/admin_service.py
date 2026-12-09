@@ -17,7 +17,7 @@ CHAT_TYPES = ("chat_completed", "chat_failed", "chat_blocked_input", "chat_block
 WEBHOOK_ROUTE = "POST /webhook/whatsapp"
 LABELS = {  # shown in the dashboard
     "app": "Application",
-    "database": "PostgreSQL",
+    "database": "Neon database",
     "mcp_server": "MCP server",
     "llm_gateway": "LLM gateway (LiteLLM)",
     "decision_router": "Decision router (Jev)",

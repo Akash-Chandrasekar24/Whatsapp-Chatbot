@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Starting application (environment=%s)", settings.app_env)
     assert_safe_config()  # unsafe settings stop the start-up
-    await check_database_connection()  # fail fast if PostgreSQL is not reachable
+    await check_database_connection()  # fail fast if the Neon database is not reachable
     logger.info("Database connection OK")
     app.state.runtime = await AgentRuntime.create()
     purge_task = asyncio.create_task(mcp_audit_service.purge_loop())  # drops MCP audit rows past retention

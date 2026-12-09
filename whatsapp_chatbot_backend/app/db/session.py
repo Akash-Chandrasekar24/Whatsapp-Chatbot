@@ -6,13 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.config import settings
 
-# Neon is reached over the internet: always TLS, and the server certificate and host name are checked (a default
-# context does both), so nobody can sit in the middle. The local database needs neither.
-_connect_args = {"ssl": ssl.create_default_context()} if settings.neon_database_url else {}
-
 engine = create_async_engine(
     settings.database_url,
-    connect_args=_connect_args,
+    # Neon is reached over the internet: always TLS, and the server certificate and host name are checked (a default
+    # context does both), so nobody can sit in the middle.
+    connect_args={"ssl": ssl.create_default_context()},
     pool_pre_ping=True,  # test a connection before using it; drops dead ones
     pool_size=5,
     max_overflow=10,
@@ -29,6 +27,6 @@ async def get_db() -> AsyncIterator[AsyncSession]:
 
 
 async def check_database_connection() -> None:
-    """Raise an exception if PostgreSQL is not reachable."""
+    """Raise an exception if the Neon database is not reachable."""
     async with engine.connect() as connection:
         await connection.execute(text("SELECT 1"))

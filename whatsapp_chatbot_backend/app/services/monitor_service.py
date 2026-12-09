@@ -1,6 +1,6 @@
 """Watches the application: probes each component on a schedule and counts HTTP requests.
 
-The results are stored in PostgreSQL, so uptime, downtime and request numbers survive a restart. The admin dashboard
+The results are stored in the database, so uptime, downtime and request numbers survive a restart. The admin dashboard
 reads them; nothing here changes how a message is answered.
 """
 

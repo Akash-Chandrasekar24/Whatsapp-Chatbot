@@ -298,7 +298,7 @@
   const rangeSeg = (hours) => `<div class="seg" id="range">${RANGES.map(([l, v]) => `<button data-v="${v}" class="${v === hours ? "on" : ""}">${l}</button>`).join("")}</div>`;
   const COMP_NOTE = {
     app: "This process. It records a heartbeat every minute; a missing heartbeat counts as downtime.",
-    database: "PostgreSQL: chat history, drafts, audit.",
+    database: "Neon Postgres: chat history, drafts, audit.",
     mcp_server: "Outlook, Calendar and Teams tools (Microsoft Graph).",
     llm_gateway: "LiteLLM proxy in front of Claude, with Domo as the fallback.",
     decision_router: "Jev: scores every message before the agent runs.",
