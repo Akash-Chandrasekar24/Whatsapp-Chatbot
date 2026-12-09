@@ -156,7 +156,7 @@ def _range(current: dict[str, Any]) -> str:
 
 
 def _notice(current: dict[str, Any], extra_people: int, what: str) -> str:
-    count = int(current.get("attendee_count") or 0) + extra_people
+    count = max(0, int(current.get("attendee_count") or 0) + extra_people)
     return f"{count} attendee(s) will be sent {what}." if count else "No one else is on this meeting, so no one is notified."
 
 
@@ -172,15 +172,17 @@ def _event_update_preview(draft: CalendarEventUpdateDraft, extra: dict[str, Any]
         lines.append(f"Location: {current.get('location') or 'none'} -> {draft.location or 'none'}")
     if draft.add_attendees:
         lines.append(f"Adding: {_who(draft.add_attendees, extra)}")
+    if draft.remove_attendees:
+        lines.append(f"Removing: {', '.join(draft.remove_attendees)} (they get a cancellation notice)")
     lines += _clash_lines(extra)
-    lines += [_notice(current, len(draft.add_attendees), "an update"), _valid_for()]
+    lines += [_notice(current, len(draft.add_attendees) - len(draft.remove_attendees), "an update"), _valid_for()]
     return "\n".join(lines)
 
 
 def _event_update_done(payload: dict[str, Any]) -> str:
     current = payload.get("current") or {}
     message = f'Done. "{payload.get("subject") or current.get("subject")}" was updated.'
-    if int(current.get("attendee_count") or 0) or payload.get("add_attendees"):
+    if int(current.get("attendee_count") or 0) or payload.get("add_attendees") or payload.get("remove_attendees"):
         message += " The attendees were notified."
     return message
 

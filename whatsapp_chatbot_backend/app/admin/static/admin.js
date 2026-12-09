@@ -180,28 +180,36 @@
   };
   let current = { reload: null, timer: null };
 
+  let navId = 0;
   async function go() {
     const key = PAGES[location.hash.slice(1)] ? location.hash.slice(1) : "overview";
     const page = PAGES[key];
+    const mine = ++navId;  // a slow load or auto-refresh of a page we left must not draw over this one
     document.querySelectorAll("#nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === key));
     $("#title").textContent = page.label;
     $("#subtitle").textContent = page.sub;
     clearInterval(current.timer);
     current = { reload: null, timer: null };
-    $("#view").innerHTML = '<div class="empty">Loading…</div>';
+    const mineCurrent = current;
+    const box = document.createElement("div");  // each page draws into its own box; an old page's box is thrown away
+    box.innerHTML = '<div class="empty">Loading…</div>';
+    $("#view").replaceChildren(box);
     window.scrollTo(0, 0);
     try {
-      await page.render($("#view"), current);
-      stamp(true);
+      await page.render(box, mineCurrent);
+      if (mine === navId) stamp(true);
     } catch (error) {
-      if (error.message !== "Signed out") $("#view").innerHTML = `<div class="notice bad">Could not load this page: ${esc(error.message)}</div>`;
-      stamp(false);
+      if (mine === navId) {
+        if (error.message !== "Signed out") box.innerHTML = `<div class="notice bad">Could not load this page: ${esc(error.message)}</div>`;
+        stamp(false);
+      }
     }
-    if (current.reload) {
-      const reload = current.reload;
-      current.timer = setInterval(async () => {
-        if (document.hidden || $("#modal-root").firstElementChild) return;
-        try { await reload(); stamp(true); } catch { stamp(false); }
+    if (mine !== navId) return;
+    if (mineCurrent.reload) {
+      const reload = mineCurrent.reload;
+      mineCurrent.timer = setInterval(async () => {
+        if (mine !== navId || document.hidden || $("#modal-root").firstElementChild) return;
+        try { await reload(); if (mine === navId) stamp(true); } catch { if (mine === navId) stamp(false); }
       }, 30000);
     }
   }

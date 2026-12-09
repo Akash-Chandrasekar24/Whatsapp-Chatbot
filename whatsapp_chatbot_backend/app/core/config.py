@@ -147,6 +147,7 @@ class Settings(BaseSettings):
     agent_compaction_trigger_tokens: int = Field(default=4000, gt=0)
     agent_summary_max_tokens: int = Field(default=500, gt=0)
     agent_max_context_tokens: int = Field(default=12000, gt=0)
+    agent_history_messages: int = Field(default=30, gt=0)  # newest messages sent to the model; each one costs ~30 ms to mask
     agent_tool_result_max_tokens: int = Field(default=3000, gt=0)
     agent_max_tool_calls: int = Field(default=5, gt=0)
     agent_request_timeout_seconds: float = Field(default=600, gt=0)

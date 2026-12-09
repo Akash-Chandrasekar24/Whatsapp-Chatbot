@@ -156,19 +156,13 @@ async def load_context(state: AgentState, config: RunnableConfig) -> dict[str, A
         token = await oauth_service.get_valid_access_token(db, employee_id)  # None = not connected
     except MicrosoftAuthError:
         logger.warning("Could not refresh Microsoft token for employee %s", employee_id)
+    tool_list = asyncio.create_task(get_mcp_tools(employee_id, token)) if token else None  # network: overlaps masking
     if token:
         tools.append(FIND_EMPLOYEE_TOOL)
-        try:
-            allowed, writable = await get_mcp_tools(employee_id, token)
-            tools += allowed
-            # For every write tool that is turned on, the model gets a "propose" tool: it can only save a draft.
-            tools += [spec.tool for spec in ACTIONS.values() if spec.mcp_tool in writable]
-        except McpError:
-            await event_service.log_event(db, "mcp_list_tools_failed", "failure", employee_id)
 
     context = await message_service.get_context(db, employee_id)
     recent, tokens_used = [], 0
-    for message in reversed(context.messages):  # newest first, stop at the context budget
+    for message in reversed(context.messages[-settings.agent_history_messages :]):  # newest first, stop at the budget
         tokens_used += estimate_tokens(message.content)
         if tokens_used > settings.agent_max_context_tokens:
             break
@@ -177,6 +171,15 @@ async def load_context(state: AgentState, config: RunnableConfig) -> dict[str, A
         f"{'Employee' if m.role == 'user' else 'Assistant'}: {await vault.mask(m.content)}"
         for m in reversed(recent)
     ]
+
+    if tool_list:
+        try:
+            allowed, writable = await tool_list
+            tools += allowed
+            # For every write tool that is turned on, the model gets a "propose" tool: it can only save a draft.
+            tools += [spec.tool for spec in ACTIONS.values() if spec.mcp_tool in writable]
+        except McpError:
+            await event_service.log_event(db, "mcp_list_tools_failed", "failure", employee_id)
 
     return {
         "masked_message": state.get("masked_message") or await vault.mask(state["user_message"]),

@@ -7,7 +7,7 @@ param([ValidateSet("up", "down", "status")][string]$Action = "status")
 $root = $PSScriptRoot
 $services = @(
     @{ Name = "MCP server";     Port = 8080; Dir = "whatsapp_chatbot_mcp";     Cmd = "uv run python main.py" },
-    @{ Name = "LiteLLM proxy";  Port = 4000; Dir = "whatsapp_chatbot_backend\litellm"; Cmd = "cmd /c start_litellm.bat" },
+    @{ Name = "LiteLLM proxy";  Port = 4000; Dir = "whatsapp_chatbot_backend\litellm"; Cmd = "cmd /c .\start_litellm.bat" },
     @{ Name = "Backend";        Port = 8000; Dir = "whatsapp_chatbot_backend"; Cmd = "uv run uvicorn app.main:app --port 8000" },
     @{ Name = "ngrok";          Port = 4040; Dir = "";                         Cmd = "ngrok http 8000" }
 )

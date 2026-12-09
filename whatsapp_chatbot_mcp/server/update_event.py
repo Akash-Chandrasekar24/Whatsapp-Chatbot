@@ -21,14 +21,16 @@ async def update_event(
     end: str | None = None,
     location: str | None = None,
     add_attendees: list[str] | None = None,
+    remove_attendees: list[str] | None = None,
 ) -> dict[str, Any]:
     """Change a calendar event the employee organizes: title, time (give start AND end, YYYY-MM-DDTHH:MM India
-    time), location, or add attendees. Only the fields given change. Attendees are notified by Outlook."""
+    time), location, add attendees, or remove attendees (give their names or emails). Only the fields given change. Attendees are notified by Outlook."""
     path = event_path(event_id)
     new_people = clean_emails(add_attendees, "add_attendees", MAX_ATTENDEES)
     if (start is None) != (end is None):
         raise ToolError("To change the time, give both start and end.")
-    if subject is None and start is None and location is None and not new_people:
+    removals = [r.strip().lower() for r in remove_attendees or [] if r and r.strip()]
+    if subject is None and start is None and location is None and not new_people and not removals:
         raise ToolError("Nothing to change: give a new subject, time, location or attendees.")
 
     event = await fetch_event(event_id)
@@ -51,12 +53,18 @@ async def update_event(
         when = {"start": start_dt.astimezone(TIMEZONE).strftime(pattern), "end": end_dt.astimezone(TIMEZONE).strftime(pattern)}
     if location is not None:
         body["location"] = {"displayName": location.strip()}
-    if new_people:
-        have = {(a.get("emailAddress") or {}).get("address", "").lower() for a in attendees}
+    if new_people or removals:
+        kept = list(attendees)
+        for r in removals:  # match by display name or email, exactly (case-insensitive)
+            hit = [a for a in kept if r in ((a.get("emailAddress") or {}).get("address", "").lower(), (a.get("emailAddress") or {}).get("name", "").lower())]
+            if not hit:
+                raise ToolError(f'"{r}" is not on this meeting, so I cannot remove them.')
+            kept = [a for a in kept if a not in hit]
+        have = {(a.get("emailAddress") or {}).get("address", "").lower() for a in kept}
         added = [{"emailAddress": {"address": p}, "type": "required"} for p in new_people if p.lower() not in have]
-        if len(attendees) + len(added) > MAX_ATTENDEES:
+        if len(kept) + len(added) > MAX_ATTENDEES:
             raise ToolError(f"A meeting can have at most {MAX_ATTENDEES} attendees.")
-        body["attendees"] = attendees + added  # Graph replaces the whole list, so keep the current people
+        body["attendees"] = kept + added  # Graph replaces the whole list, so send everyone who stays
 
     updated = await graph_patch(path, body)
     return {"id": updated.get("id") or event_id, "changed": sorted(body), **when}

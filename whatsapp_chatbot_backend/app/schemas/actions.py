@@ -135,6 +135,7 @@ class CalendarEventUpdateDraft(BaseModel):
     end: datetime | None = None
     location: str | None = Field(default=None, max_length=200)
     add_attendees: list[str] = Field(default_factory=list, max_length=20)
+    remove_attendees: list[str] = Field(default_factory=list, max_length=20)  # names or emails of people on the event
 
     @field_validator("event_id")
     @classmethod
@@ -156,11 +157,16 @@ class CalendarEventUpdateDraft(BaseModel):
     def check_attendees(cls, value: list[str]) -> list[str]:
         return _clean_emails(value)
 
+    @field_validator("remove_attendees")
+    @classmethod
+    def check_removals(cls, value: list[str]) -> list[str]:
+        return [_no_placeholders(v.strip()) for v in value if v.strip()]
+
     @model_validator(mode="after")
     def check_change(self) -> Self:
         if (self.start is None) != (self.end is None):
             raise ValueError("to change the time give both start and end")
-        if self.subject is None and self.start is None and self.location is None and not self.add_attendees:
+        if self.subject is None and self.start is None and self.location is None and not self.add_attendees and not self.remove_attendees:
             raise ValueError("nothing to change: give a new title, time, location or attendees")
         if self.start is not None and self.end is not None:
             now = datetime.now(ZoneInfo(settings.timezone)).replace(tzinfo=None)
