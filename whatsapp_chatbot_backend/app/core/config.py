@@ -1,4 +1,5 @@
 from functools import lru_cache
+from urllib.parse import urlsplit
 from pathlib import Path
 from typing import Literal
 
@@ -132,6 +133,10 @@ class Settings(BaseSettings):
     # Last check on the finished prompt before it leaves for the model: off, log (only report), or enforce.
     egress_check: Literal["off", "log", "enforce"] = "enforce"
 
+    # Neon Postgres is the database when this is set (postgresql://user:password@host/db?sslmode=require). Empty = use
+    # the local POSTGRES_* values above. Tables live in the role's schema (search_path), here "chatbot".
+    neon_database_url: SecretStr | None = None
+
     # Daily morning briefing over WhatsApp: today's meetings and unread Teams chats. Off until you turn it on.
     briefing_enabled: bool = False
     briefing_time: str = Field(default="08:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")  # local time (TIMEZONE), HH:MM
@@ -154,7 +159,22 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> URL:
-        """Async SQLAlchemy URL built from the separate POSTGRES_* values."""
+        """Where the app stores everything: Neon when NEON_DATABASE_URL is set, else the local PostgreSQL."""
+        if self.neon_database_url:
+            parts = urlsplit(self.neon_database_url.get_secret_value())
+            return URL.create(
+                drivername="postgresql+asyncpg",
+                username=parts.username,
+                password=parts.password,
+                host=parts.hostname,
+                port=parts.port or 5432,
+                database=parts.path.lstrip("/"),
+            )
+        return self.local_database_url
+
+    @property
+    def local_database_url(self) -> URL:
+        """Async SQLAlchemy URL built from the separate POSTGRES_* values (the old local database)."""
         return URL.create(
             drivername="postgresql+asyncpg",
             username=self.postgres_user,

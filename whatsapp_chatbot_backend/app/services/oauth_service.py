@@ -51,7 +51,7 @@ async def create_connect_url(db: AsyncSession, employee_id: int, email: str) -> 
     db.add(
         OAuthState(
             state=state,
-            code_verifier=code_verifier,
+            code_verifier=encrypt_token(code_verifier),
             employee_id=employee_id,
             expires_at=now + timedelta(minutes=settings.oauth_state_ttl_minutes),
         )
@@ -154,7 +154,12 @@ async def _consume_state(db: AsyncSession, state: str) -> tuple[int, str] | None
     )
     row = result.first()
     await db.commit()
-    return (row.employee_id, row.code_verifier) if row else None
+    if not row:
+        return None
+    try:
+        return row.employee_id, decrypt_token(row.code_verifier)
+    except ValueError:  # an old plain-text row or a changed key: the sign-in link simply does not work
+        return None
 
 
 def _verify_identity(tokens: MicrosoftTokenResponse, employee: Employee) -> None:

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -18,7 +18,7 @@ class OAuthState(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     state: Mapped[str] = mapped_column(String(128), unique=True)
-    code_verifier: Mapped[str] = mapped_column(String(128))
+    code_verifier: Mapped[str] = mapped_column(Text)  # stored encrypted (Fernet), like the tokens
     employee_id: Mapped[int] = mapped_column(
         ForeignKey("employees.employee_id", ondelete="CASCADE"), index=True
     )

@@ -1,6 +1,8 @@
 import asyncio
 import logging
 
+from sqlalchemy import text
+
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.db.base import Base
@@ -22,6 +24,15 @@ DEFAULT_EMPLOYEE = {
 async def create_tables() -> None:
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
+        # Read-only list for other tools (the lead flow): who each employee is and whether they connected Microsoft.
+        await connection.execute(
+            text(
+                "CREATE OR REPLACE VIEW employee_directory AS "
+                "SELECT e.employee_id, e.first_name, e.last_name, e.email, e.phone_number, e.is_active, "
+                "EXISTS (SELECT 1 FROM oauth_tokens t WHERE t.employee_id = e.employee_id) AS microsoft_connected "
+                "FROM employees e"
+            )
+        )
     logger.info("Tables ready: %s", ", ".join(sorted(Base.metadata.tables)))
 
 

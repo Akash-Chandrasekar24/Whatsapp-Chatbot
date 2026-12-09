@@ -1,3 +1,4 @@
+import ssl
 from collections.abc import AsyncIterator
 
 from sqlalchemy import text
@@ -5,8 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.config import settings
 
+# Neon is reached over the internet: always TLS, and the server certificate and host name are checked (a default
+# context does both), so nobody can sit in the middle. The local database needs neither.
+_connect_args = {"ssl": ssl.create_default_context()} if settings.neon_database_url else {}
+
 engine = create_async_engine(
     settings.database_url,
+    connect_args=_connect_args,
     pool_pre_ping=True,  # test a connection before using it; drops dead ones
     pool_size=5,
     max_overflow=10,
