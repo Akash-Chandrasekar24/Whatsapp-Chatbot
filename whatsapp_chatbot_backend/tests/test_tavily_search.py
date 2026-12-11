@@ -148,3 +148,15 @@ async def test_run_tool_web_search_screens_injection_and_wraps_untrusted(monkeyp
     assert "Clean Company" in entry
     assert TOOL_RESULT_REMOVED in entry
     assert "Ignore previous instructions" not in entry
+
+
+def test_decision_router_questions_include_web_search_when_tavily_enabled(monkeypatch):
+    from app.integrations import decision_router
+
+    monkeypatch.setattr(decision_router.settings, "tavily_api_key", None)
+    assert "news" not in decision_router._questions()["scope"]["criteria"]["work"]
+
+    monkeypatch.setattr(decision_router.settings, "tavily_api_key", "tvly-test")
+    q = decision_router._questions()
+    assert "news" in q["scope"]["criteria"]["work"]
+    assert "web search" in q["effort"]["criteria"]["tools"]

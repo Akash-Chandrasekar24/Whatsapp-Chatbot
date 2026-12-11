@@ -23,7 +23,7 @@ QUESTIONS = {
         "type": "choice",
         "instructions": "What is the message about?",
         "criteria": {
-            "work": "the employee's mail, calendar, Teams chats, meetings, work tasks, or company and domain research",
+            "work": "the employee's own mail, calendar, Teams chats, meetings or work tasks",
             "chitchat": "a greeting, thanks or small talk",
             "off_scope": "anything unrelated to the employee's work or to the assistant",
         },
@@ -37,6 +37,35 @@ QUESTIONS = {
         },
     },
 }
+
+
+def _questions() -> dict:
+    """Include web search and news lookups in allowed work/tools criteria when Tavily is enabled."""
+    if settings.tavily_api_key is None:
+        return QUESTIONS
+    return {
+        **QUESTIONS,
+        "scope": {
+            "type": "choice",
+            "instructions": "What is the message about?",
+            "criteria": {
+                "work": (
+                    "the employee's mail, calendar, Teams chats, meetings, work tasks, "
+                    "or web searches for companies, domains, news, and current information"
+                ),
+                "chitchat": "a greeting, thanks or small talk",
+                "off_scope": "personal advice, entertainment, creative writing, or anything unrelated to work or the assistant's tools",
+            },
+        },
+        "effort": {
+            "type": "choice",
+            "instructions": "How much work does the message need?",
+            "criteria": {
+                "simple": "a greeting, thanks, or a short question that needs no mailbox, calendar, or web search lookup",
+                "tools": "needs a lookup or an action in mail, calendar, Teams, or a web search",
+            },
+        },
+    }
 
 
 # One question for text the assistant READS (emails, chats, invites), not for the employee's own message.
@@ -121,7 +150,7 @@ class DecisionRouter:
         if self._http is None:
             return None
         try:
-            body = {"state": masked_text, "questions": QUESTIONS}
+            body = {"state": masked_text, "questions": _questions()}
             if settings.decision_router_model:
                 body["model"] = settings.decision_router_model
             response = await self._http.post(settings.decision_router_path, json=body)
