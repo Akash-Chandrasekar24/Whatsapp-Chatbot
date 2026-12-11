@@ -1,0 +1,60 @@
+<!doctype html><meta charset=utf-8><style>
+@font-face{font-family:'DM Sans';font-weight:400;src:url(../../../whatsapp_chatbot_backend/app/admin/static/fonts/dmsans-0.ttf)}
+@font-face{font-family:'DM Sans';font-weight:500;src:url(../../../whatsapp_chatbot_backend/app/admin/static/fonts/dmsans-1.ttf)}
+@font-face{font-family:'DM Sans';font-weight:700;src:url(../../../whatsapp_chatbot_backend/app/admin/static/fonts/dmsans-2.ttf)}
+@font-face{font-family:'Poppins';font-weight:500;src:url(../../../whatsapp_chatbot_backend/app/admin/static/fonts/poppins-3.ttf)}
+@font-face{font-family:'Poppins';font-weight:600;src:url(../../../whatsapp_chatbot_backend/app/admin/static/fonts/poppins-4.ttf)}
+@font-face{font-family:'Poppins';font-weight:700;src:url(../../../whatsapp_chatbot_backend/app/admin/static/fonts/poppins-5.ttf)}
+:root{--p9:#43145e;--p7:#6e2b8b;--p6:#7030b1;--p3:#b56dd3;--p1:#efe4f6;--or:#f97316;--or1:#fff1e6;--or3:#fdba74;--or9:#9a3412;
+--ink:#111;--ink2:#525252;--ink3:#8a8a93;--line:#e6e6e6;--bg:#f8f8fa;--ok:#16a34a;--ok1:#e3f6ea;--ok9:#166534;--bad:#dc2626;--bad1:#fde8e8}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--bg);font-family:'DM Sans',sans-serif;color:var(--ink)}
+.cv{position:relative;overflow:hidden;background:var(--bg)}
+.row{display:flex;align-items:stretch} .col{display:flex;flex-direction:column}
+.card{position:relative;background:#fff;border:2px solid var(--p3);border-radius:20px;padding:16px 18px;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.card.t{background:var(--p1)} .card.d{background:var(--p9);border-color:var(--p9)} .card.o{background:var(--or1);border-color:var(--or3)}
+.card.g{background:var(--ok1);border-color:#86d9a3} .card.dash{border-style:dashed;background:#fff}
+.ti{font:600 27px/1.15 'Poppins';color:var(--p9)} .ds{font:400 21px/1.35 'DM Sans';color:var(--ink2);margin-top:6px}
+.d .ti{color:#fff} .d .ds{color:#e9d7f3} .o .ti,.o .ds{color:var(--or9)} .g .ti,.g .ds{color:var(--ok9)}
+.bd{position:absolute;left:-14px;top:-16px;width:42px;height:42px;border-radius:50%;background:var(--or);color:#fff;border:3px solid #fff;font:700 20px/36px 'Poppins';text-align:center}
+.bd.p{background:var(--p6)} .bd.w{width:auto;min-width:42px;padding:0 10px;border-radius:21px}
+.tag{display:inline-block;border-radius:999px;padding:5px 13px;font:600 18px/1.2 'DM Sans';margin:8px 6px 0 0}
+.tag.bad{background:var(--bad1);color:var(--bad)} .tag.ok{background:var(--ok1);color:var(--ok9)} .tag.pu{background:var(--p1);color:var(--p9)} .tag.or{background:var(--or1);color:var(--or)}
+.lab{display:inline-block;background:#fff;border:2px solid var(--line);border-radius:999px;padding:4px 14px;font:600 18px 'DM Sans';color:var(--ink2);white-space:nowrap}
+.lab.or{background:var(--or1);border-color:var(--or3);color:var(--or9)} .lab.p{background:var(--p1);border-color:var(--p3);color:var(--p9)}
+.ar{align-self:center;flex:none}
+.zone{border:2.5px solid var(--p6);border-radius:28px;background:#fff;position:relative}
+.zt{position:absolute;top:-17px;left:26px;background:var(--p6);color:#fff;border-radius:999px;padding:6px 18px;font:600 19px 'DM Sans'}
+.zt.or{background:var(--or)}
+</style><div class=cv style='width:1920px;height:1080px'><div style="position:absolute;left:50px;top:20px;font:600 38px Poppins;color:#43145e">System architecture: follow one message from start to finish</div><div style="position:absolute;left:52px;top:72px;font:400 22px 'DM Sans';color:#525252">Example: the employee sends <b style="color:#43145e">&ldquo;Schedule the meeting with Akash by today 5 PM&rdquo;</b> &nbsp; Read left to right, then top to bottom.</div><style>
+.pc{position:absolute;display:flex;flex-direction:column}
+.pc .bd{left:-12px;top:-16px}
+.pc .ti{font-size:var(--tfs)} .pc .ds{font-size:var(--bfs);margin-top:7px;line-height:1.32}
+.bub{margin-top:10px;border-radius:14px;padding:10px 14px;font:500 var(--sfs)/1.3 'DM Sans';color:#14301c;background:#d9f7c8;border:1.5px solid #b6e59c}
+.bub.re{background:#fff;border-color:var(--line);color:#222}
+.code{margin-top:10px;border-radius:10px;padding:9px 11px;font:500 var(--cfs)/1.34 Consolas,'Courier New',monospace;background:#241038;color:#f3e8ff;white-space:pre-wrap;word-break:break-word}
+.code b{color:#ffb86b;font-weight:500}
+.btns{display:flex;gap:8px;margin-top:8px}.btns span{flex:1;text-align:center;border-radius:8px;padding:5px 0;font:700 var(--cfs) 'DM Sans';background:var(--p1);color:var(--p9)}
+.btns span.c{background:var(--ok);color:#fff}
+.sec{margin-top:auto;padding-top:8px}
+.sec .tag{font-size:var(--tagfs);margin:5px 5px 0 0}
+.shield{font:700 var(--tagfs) 'DM Sans';color:var(--ok9);letter-spacing:.04em;text-transform:uppercase}
+.cv{--tfs:25px;--bfs:18.5px;--sfs:18px;--cfs:15px;--tagfs:14.5px}</style><svg width=1920 height=1080 style="position:absolute;left:0;top:0"><line x1=385 y1=188 x2=407 y2=188 stroke="#7030b1" stroke-width="4"/><polygon points="420,188 406,196 406,180" fill="#7030b1"/><line x1=757 y1=188 x2=779 y2=188 stroke="#7030b1" stroke-width="4"/><polygon points="792,188 778,196 778,180" fill="#7030b1"/><line x1=1129 y1=188 x2=1151 y2=188 stroke="#7030b1" stroke-width="4"/><polygon points="1164,188 1150,196 1150,180" fill="#7030b1"/><line x1=1501 y1=188 x2=1523 y2=188 stroke="#7030b1" stroke-width="4"/><polygon points="1536,188 1522,196 1522,180" fill="#7030b1"/><path d="M1704.0 581 V612.0 H216.0 V629" stroke="#7030b1" stroke-width="4" fill="none" stroke-linejoin="round"/><polygon points="216.0,643 208.0,629 224.0,629" fill="#7030b1"/><line x1=385 y1=708 x2=407 y2=708 stroke="#7030b1" stroke-width="4"/><polygon points="420,708 406,716 406,700" fill="#7030b1"/><line x1=757 y1=708 x2=779 y2=708 stroke="#7030b1" stroke-width="4"/><polygon points="792,708 778,716 778,700" fill="#7030b1"/><line x1=1129 y1=708 x2=1151 y2=708 stroke="#7030b1" stroke-width="4"/><polygon points="1164,708 1150,716 1150,700" fill="#7030b1"/><line x1=1501 y1=708 x2=1523 y2=708 stroke="#7030b1" stroke-width="4"/><polygon points="1536,708 1522,716 1522,700" fill="#7030b1"/></svg><div class="card pc t" style="left:51px;top:126px;width:330px;height:452px"><div class="bd">1</div><div class=ti>Employee on WhatsApp</div><div class=ds>The employee types a normal message.</div><div class=bub>Schedule the meeting with Akash by today 5 PM</div><div class=sec><div class=shield>Security</div><span class="tag ok">Encrypted end to end by WhatsApp</span></div></div><div class="card pc " style="left:423px;top:126px;width:330px;height:452px"><div class="bd">2</div><div class=ti>WhatsApp Cloud API (Meta)</div><div class=ds>Meta decrypts the message to read it, then forwards it to our webhook.</div><div class=code>POST /webhook/whatsapp
+Host: our-backend (HTTPS)</div><div class=sec><div class=shield>Security</div><span class="tag ok">TLS in transit</span></div></div><div class="card pc " style="left:795px;top:126px;width:330px;height:452px"><div class="bd">3</div><div class=ti>Our backend: the door</div><div class=ds>It arrives as JSON (trimmed here) with a signature header.</div><div class=code>X-Hub-Signature-256:
+ <b>sha256=9f2c…</b>
+{"messages":[{
+ "from":"9198…10",
+ "id":"wamid.HBg…",
+ "type":"text",
+ "text":{"body":"Schedule the
+  meeting with Akash
+  by today 5 PM"}}]}</div><div class=sec><div class=shield>Security</div><span class="tag ok">Signature (HMAC)</span><span class="tag ok">Registered employee</span><span class="tag ok">Rate limit</span></div></div><div class="card pc t" style="left:1167px;top:126px;width:330px;height:452px"><div class="bd">4</div><div class=ti>Mask personal data</div><div class=ds>Names, emails and phones become placeholders.</div><div class=bub>Schedule the meeting with &lt;PERSON_1&gt; by today 5 PM</div><div class=sec><div class=shield>Security</div><span class="tag ok">Egress scan before it leaves</span></div></div><div class="card pc " style="left:1539px;top:126px;width:330px;height:452px"><div class="bd">5</div><div class=ti>LLM gateway to Claude</div><div class=ds>The AI sees only masked text. It answers in JSON: use a tool.</div><div class=code>{"action":"tool",
+ "tool":"find_employee",
+ "arguments":{"name":"&lt;PERSON_1&gt;"}}</div><div class=sec><div class=shield>Security</div><span class="tag ok">Gateway key</span><span class="tag ok">Limits</span><span class="tag ok">Fallback</span></div></div><div class="card pc " style="left:51px;top:646px;width:330px;height:410px"><div class="bd">6</div><div class=ti>Swap back, run the tool</div><div class=ds>Backend puts the real name back and finds Akash in the company directory.</div><div class=code>&lt;PERSON_1&gt;  →  <b>Akash</b>
+akash@company.com  (colleague)</div><div class=sec><div class=shield>Security</div><span class="tag ok">Allowed tools only</span><span class="tag ok">Colleagues only</span></div></div><div class="card pc " style="left:423px;top:646px;width:330px;height:410px"><div class="bd">7</div><div class=ti>Mask the result</div><div class=ds>The result is masked again, then the AI prepares the meeting.</div><div class=code>{"tool":"propose_calendar_event",
+ "arguments":{"subject":"Meeting with
+  &lt;PERSON_1&gt;",
+  "start":"2026-12-07T17:00",
+  "attendees":["&lt;EMAIL_1&gt;"]}}</div><div class=sec><div class=shield>Security</div><span class="tag ok">Masked again</span></div></div><div class="card pc " style="left:795px;top:646px;width:330px;height:410px"><div class="bd">8</div><div class=ti>Output guardrails, swap values</div><div class=ds>Reply is checked for leaks, real values are restored, a draft is saved.</div><div class="bub re">Please review this event:<br><b>Meeting with Akash</b><br>Today 17:00 - 17:30<br>Invite: Akash</div><div class=btns><span class=c>Confirm</span><span>Cancel</span></div><div class=sec><div class=shield>Security</div><span class="tag ok">Leak check</span><span class="tag ok">Draft valid 10 min</span></div></div><div class="card pc " style="left:1167px;top:646px;width:330px;height:410px"><div class="bd">9</div><div class=ti>Confirm, then MCP server</div><div class=ds>The employee taps Confirm. Backend signs the call with the employee&rsquo;s own token. Not connected? A sign-in link comes first.</div><div class=code>tool: create_event
+X-MCP-Signature: <b>HMAC</b>
+expires: 30 s · once only</div><div class=sec><div class=shield>Security</div><span class="tag ok">Signed call</span><span class="tag ok">Own token</span></div></div><div class="card pc g" style="left:1539px;top:646px;width:330px;height:410px"><div class="bd">10</div><div class=ti>Microsoft 365 and the reply</div><div class=ds>Graph creates the meeting and invites Akash. The reply goes back through WhatsApp.</div><div class="bub re">Done. <b>Meeting with Akash</b> is on your calendar for Mon 07 Dec, 17:00.</div><div class=sec><div class=shield>Security</div><span class="tag ok">Audit log</span></div></div></div>

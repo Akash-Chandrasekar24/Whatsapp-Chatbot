@@ -56,6 +56,13 @@ class Settings(BaseSettings):
     domo_model: str
     domo_timeout_seconds: float = Field(default=300, gt=0)
 
+    # Tavily web search (optional: empty key = web_search tool is off)
+    tavily_api_key: SecretStr | None = None
+    tavily_base_url: str = "https://api.tavily.com"
+    tavily_search_depth: Literal["basic", "advanced"] = "basic"
+    tavily_max_results: int = Field(default=5, ge=1, le=10)
+    tavily_timeout_seconds: float = Field(default=15, gt=0)
+
     # LiteLLM proxy in front of Claude. Empty URL = Domo only. Domo stays the fallback when the proxy fails.
     litellm_base_url: str | None = None  # e.g. http://localhost:4000/v1
     litellm_api_key: SecretStr | None = None  # the proxy's master key

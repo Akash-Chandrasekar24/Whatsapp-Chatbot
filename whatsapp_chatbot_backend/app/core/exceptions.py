@@ -20,3 +20,7 @@ class McpToolError(McpError):
 
 class WhatsAppError(Exception):
     """Sending a WhatsApp message failed (after retries)."""
+
+
+class TavilyError(Exception):
+    """Tavily web search failed or was blocked."""

@@ -21,6 +21,7 @@ from app.agent.prompts import (
     TOOL_LIMIT_REPLY,
     TOOL_RESULT_REMOVED,
     UNAVAILABLE_REPLY,
+    WEB_SEARCH_TOOL,
     build_prompt,
 )
 from app.agent import content_screen
@@ -28,12 +29,12 @@ from app.agent.skills import active_instructions
 from app.agent.state import AgentState
 from app.agent.tools import get_mcp_tools
 from app.core.config import settings
-from app.core.exceptions import McpError, MicrosoftAuthError
+from app.core.exceptions import McpError, MicrosoftAuthError, TavilyError
 from app.core.pii import PiiVault
 from app.core.progress import on_activity
 from app.core.tokens import estimate_tokens, truncate_to_tokens
 from app.integrations import mcp_client
-from app.schemas.agent import ModelDecision
+from app.schemas.agent import ModelDecision, ToolSpec
 from app.services import action_service, briefing_service, employee_service, event_service, message_service, oauth_service
 from app.services.action_types import ACTIONS, ActionType
 
@@ -43,7 +44,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 MODEL_ATTEMPTS = 2  # one retry if the model does not return valid JSON
-SEARCH_TOOLS = {"search_emails"}  # shown to the employee as "searching"
+SEARCH_TOOLS = {"search_emails", "web_search"}  # shown to the employee as "searching"
 
 
 def _ms(started: float) -> int:
@@ -146,11 +147,13 @@ async def check_pending(state: AgentState, config: RunnableConfig) -> dict[str, 
 # ---------- Node 3: load context ----------
 async def load_context(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
     """Load summary + history, check the Microsoft connection, list allowed tools. All text is masked."""
-    db, _ = _deps(config)
+    db, runtime = _deps(config)
     employee_id = state["employee_id"]
     vault = state["vault"]
 
     tools = [CONNECT_TOOL]
+    if runtime.tavily is not None:
+        tools.append(WEB_SEARCH_TOOL)
     token = None
     try:
         token = await oauth_service.get_valid_access_token(db, employee_id)  # None = not connected
@@ -279,8 +282,12 @@ async def run_tool(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
                 confirmation_text, confirmation_action_id = drafted
         elif name == FIND_EMPLOYEE_TOOL.name:
             observation = await _find_employee(db, state, arguments)
-        elif tool.source == "local":
-            connect_url =await oauth_service.create_connect_url(db, employee_id, state["employee_email"])
+        elif name == WEB_SEARCH_TOOL.name:
+            observation = await _run_web_search(runtime, db, employee_id, tool, arguments)
+            observation = await _screen_observation(runtime, db, employee_id, name, observation)
+            from_outside = True
+        elif name == CONNECT_TOOL.name:
+            connect_url = await oauth_service.create_connect_url(db, employee_id, state["employee_email"])
             observation = (
                 "A Microsoft sign-in link was created. It is added to your reply automatically; "
                 "do not write it yourself. Tell the employee to open it within "
@@ -467,6 +474,41 @@ async def _inspect(runtime: "AgentRuntime", db: AsyncSession, employee_id: int, 
     return TOOL_RESULT_REMOVED
 
 
+def _validate_arguments(tool: ToolSpec, arguments: dict[str, Any]) -> str | None:
+    """Validate tool arguments against `tool.input_schema`. Returns an error string or None."""
+    if not tool.input_schema:
+        return None
+    try:
+        validate(arguments, tool.input_schema)
+    except ArgumentsInvalid as exc:
+        # The model never sees full schemas, so on a mistake we show it the real one.
+        schema = truncate_to_tokens(json.dumps(tool.input_schema), 300)
+        return f"Invalid arguments: {exc.message[:200]}. Expected schema: {schema}"
+    return None
+
+
+async def _run_web_search(
+    runtime: "AgentRuntime", db: AsyncSession, employee_id: int, tool: ToolSpec, arguments: dict[str, Any]
+) -> str:
+    """Run a Tavily web search and log the count only (never raw queries or web content)."""
+    if problem := _validate_arguments(tool, arguments):
+        return problem
+    if runtime.tavily is None:
+        return "Web search is not enabled."
+    try:
+        results = await runtime.tavily.search(
+            query=arguments["query"],
+            max_results=arguments.get("max_results"),
+            topic=arguments.get("topic", "general"),
+            include_domains=arguments.get("include_domains"),
+        )
+    except TavilyError as exc:
+        await event_service.log_event(db, "web_search", "failure", employee_id, {"reason": str(exc)[:200]})
+        return f"Web search failed: {exc}"
+    await event_service.log_event(db, "web_search", "success", employee_id, {"results": len(results)})
+    return json.dumps(results, ensure_ascii=False) if results else "No web results found."
+
+
 async def _run_mcp_tool(
     db: AsyncSession, state: AgentState, name: str, arguments: dict[str, Any], connect_url: str | None
 ) -> tuple[str, str | None]:
@@ -474,13 +516,8 @@ async def _run_mcp_tool(
     employee_id = state["employee_id"]
     tool = next(t for t in state["tools"] if t.name == name)
 
-    if tool.input_schema:
-        try:
-            validate(arguments, tool.input_schema)
-        except ArgumentsInvalid as exc:
-            # The model never sees full schemas, so on a mistake we show it the real one.
-            schema = truncate_to_tokens(json.dumps(tool.input_schema), 300)
-            return f"Invalid arguments: {exc.message[:200]}. Expected schema: {schema}", connect_url
+    if problem := _validate_arguments(tool, arguments):
+        return problem, connect_url
 
     try:
         token = await oauth_service.get_valid_access_token(db, employee_id)

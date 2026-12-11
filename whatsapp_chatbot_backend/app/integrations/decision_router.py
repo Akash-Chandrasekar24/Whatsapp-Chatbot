@@ -23,7 +23,7 @@ QUESTIONS = {
         "type": "choice",
         "instructions": "What is the message about?",
         "criteria": {
-            "work": "the employee's own mail, calendar, Teams chats, meetings or work tasks",
+            "work": "the employee's mail, calendar, Teams chats, meetings, work tasks, or company and domain research",
             "chitchat": "a greeting, thanks or small talk",
             "off_scope": "anything unrelated to the employee's work or to the assistant",
         },
